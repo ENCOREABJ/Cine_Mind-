@@ -1,11 +1,16 @@
 """CineMind Flask web application."""
 import json, os, re, time, urllib.parse, urllib.request
-from flask import Flask, jsonify, render_template, request
+from datetime import timedelta
+from flask import Flask, jsonify, render_template, request, session
 from recommender import MovieRecommender
 from ai_layer import parse_preferences
 import db
+import users
 
 app = Flask(__name__)
+app.secret_key = users.secret_key()
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")),
+                  PERMANENT_SESSION_LIFETIME=timedelta(days=30), MAX_CONTENT_LENGTH=64 * 1024)
 engine = MovieRecommender()
 DETAILS = db.load_details()      # director, cast and plot per title (empty until details.csv exists)
 
@@ -79,13 +84,13 @@ def recommend():
     return jsonify(results=df.to_dict("records"))
 
 _hits = {}
-def _rate_limited(limit=10, window=60):
+def _rate_limited(limit=10, window=60, bucket="ai"):
     """Allow `limit` AI requests per IP per `window` seconds (protects a paid OpenAI key)."""
     ip = request.headers.get("X-Forwarded-For", request.remote_addr or "?").split(",")[0].strip()
-    now = time.time(); recent = [t for t in _hits.get(ip, []) if now - t < window]
+    key = (bucket, ip); now = time.time(); recent = [t for t in _hits.get(key, []) if now - t < window]
     if len(recent) >= limit:
-        _hits[ip] = recent; return True
-    _hits[ip] = recent + [now]; return False
+        _hits[key] = recent; return True
+    _hits[key] = recent + [now]; return False
 
 @app.post("/api/ai-recommend")
 def ai_recommend():
@@ -100,6 +105,74 @@ def ai_recommend():
     if top:
         df["match"]=(df["score"].clip(lower=0)/top).round(3)
     return jsonify(results=df.to_dict("records"),preferences=parsed,source=source)
+
+# ---------------- accounts ----------------
+def _clean_state(body):
+    """Keep only known movie titles and sane values, so a stored state can never hold junk."""
+    known = engine.title_to_id
+    out = {}
+    for k in ("watched", "wish", "liked", "disliked"):
+        v = body.get(k, []); v = v if isinstance(v, list) else []
+        out[k] = [t for t in dict.fromkeys(v[:700]) if isinstance(t, str) and t in known]
+    mine = body.get("mine", {}); mine = mine if isinstance(mine, dict) else {}
+    out["mine"] = {}
+    for t, r in list(mine.items())[:700]:
+        try: r = float(r)
+        except (TypeError, ValueError): continue
+        if t in known and 1 <= r <= 5: out["mine"][t] = r
+    return out
+
+def _json_only():
+    return None if request.is_json else (jsonify(error="Send JSON."), 415)
+
+def _login(uid):
+    session.clear(); session["uid"] = uid; session.permanent = True
+
+@app.get("/api/me")
+def me():
+    row = users.get_user(session.get("uid")) if session.get("uid") else None
+    if not row: session.clear(); return jsonify(user=None, persistent=users.is_persistent())
+    return jsonify(user=row[1], state=users.get_state(row[0]), persistent=users.is_persistent())
+
+@app.post("/api/register")
+def register():
+    if (bad := _json_only()): return bad
+    if _rate_limited(10, 60, "auth"): return jsonify(error="Too many attempts. Please wait a minute."), 429
+    b = request.get_json(silent=True) or {}
+    try: uid, name = users.create_user(b.get("username"), b.get("password"))
+    except ValueError as e: return jsonify(error=str(e)), 400
+    _login(uid); return jsonify(user=name, state=None)
+
+@app.post("/api/login")
+def login():
+    if (bad := _json_only()): return bad
+    if _rate_limited(10, 60, "auth"): return jsonify(error="Too many attempts. Please wait a minute."), 429
+    b = request.get_json(silent=True) or {}
+    found = users.verify(b.get("username"), b.get("password"))
+    if not found:
+        locked = isinstance(b.get("username"), str) and users.locked(b["username"])
+        return jsonify(error="Too many wrong passwords for this account. Try again in 15 minutes." if locked else "Wrong username or password."), 401
+    _login(found[0]); return jsonify(user=found[1], state=users.get_state(found[0]))
+
+@app.post("/api/logout")
+def logout():
+    session.clear(); return jsonify(ok=True)
+
+@app.put("/api/state")
+def put_state():
+    if (bad := _json_only()): return bad
+    if not session.get("uid"): return jsonify(error="Log in first."), 401
+    if _rate_limited(60, 60, "state"): return jsonify(error="Too many requests."), 429
+    users.save_state(session["uid"], _clean_state(request.get_json(silent=True) or {}))
+    return jsonify(ok=True)
+
+@app.post("/api/account/delete")
+def delete_account():
+    if (bad := _json_only()): return bad
+    uid = session.get("uid")
+    if not uid: return jsonify(error="Log in first."), 401
+    if not users.check_password(uid, (request.get_json(silent=True) or {}).get("password")): return jsonify(error="Wrong password."), 401
+    users.delete_user(uid); session.clear(); return jsonify(ok=True)
 
 if __name__=="__main__":
     app.run(debug=True,port=5000)
