@@ -101,6 +101,89 @@ dialog::backdrop{background:#000c}
 dialog h3{padding:0 28px;margin:14px 0 0}#dsim{padding:0 28px 20px}#dsim .arr{display:none}
 footer{padding:28px 4% 48px;color:#777;font-size:.85rem}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* CineMind V2 — Premium design */
+
+:root {
+    --bg: #08090d;
+    --card: #15171e;
+    --red: #e50914;
+    --line: #292c36;
+}
+
+body {
+    background: var(--bg);
+}
+
+.nav {
+    backdrop-filter: blur(18px);
+    background: rgba(8, 9, 13, 0.8);
+}
+
+.logo {
+    font-size: 1.8rem;
+    letter-spacing: 3px;
+}
+
+.hero h1 {
+    font-size: clamp(2.5rem, 7vw, 5rem);
+    letter-spacing: -2px;
+}
+
+.btn {
+    border-radius: 8px;
+    transition: transform 0.2s ease;
+}
+
+.btn:hover {
+    transform: translateY(-3px);
+}
+
+.cbtn {
+    border-radius: 12px;
+    border: 1px solid #ffffff15;
+}
+
+.card:hover {
+    transform: translateY(-6px) scale(1.04);
+}
+
+.ai-box input {
+    border-radius: 12px;
+    background: #15171e;
+}
+
+.ai-box button {
+    border-radius: 12px;
+}
+
+.row h2 {
+    font-size: 1.4rem;
+    letter-spacing: -0.5px;
+}
+
+.scroll {
+    gap: 16px;
+}
+
+@media (max-width: 600px) {
+    .nav {
+        gap: 10px;
+    }
+
+    .logo {
+        font-size: 1rem;
+        letter-spacing: 1px;
+    }
+
+    .ai-box {
+        flex-direction: column;
+    }
+
+    .ai-box input {
+        min-width: 0;
+        width: 100%;
+    }
+}
 </style>
 </head>
 <body>
