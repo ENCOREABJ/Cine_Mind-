@@ -69,6 +69,13 @@ dialog::backdrop{background:#000c}
 .di{flex:1;min-width:220px}.di h2{margin:0;font-size:1.8rem;font-weight:900}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.tags span{background:#333;border-radius:4px;padding:2px 9px;font-size:.8rem}
 .stars{display:inline-flex}.stars button{background:none;border:0;padding:2px;font-size:1.9rem;line-height:1;color:#4a4a4a}.stars button.on{color:#f5c518}
+#hov{position:fixed;z-index:50;width:300px;background:#181818;border-radius:10px;box-shadow:0 14px 44px #000d;overflow:hidden;opacity:0;pointer-events:none;transform:scale(.96);transition:opacity .15s,transform .15s}
+#hov.on{opacity:1;pointer-events:auto;transform:none}
+#hov .hp{height:170px;cursor:pointer}#hov .hp .poster{aspect-ratio:auto;height:170px}
+#hov .hb{padding:12px 14px 14px}#hov h4{margin:0 0 4px;font-size:1.05rem}#hov .hm{margin:0 0 8px;color:#46d369;font-size:.82rem}
+#hov .hplot{margin:8px 0;font-size:.85rem;line-height:1.4;color:#ddd;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#hov .hf{margin:3px 0;font-size:.8rem;color:#bbb}#hov .hf b{color:#fff;margin-right:5px}
+#hov .hbtn{margin-top:10px;width:100%;padding:8px;border:0;border-radius:5px;background:#fff;color:#000;font-weight:700;cursor:pointer}
 #dinfo{margin:6px 0 14px}#dplot{margin:0 0 10px;line-height:1.45;color:#ddd}.fact{margin:4px 0;color:#bbb;font-size:.92rem}.fact b{color:#fff;margin-right:6px}
 .link{background:none;border:0;color:var(--muted);text-decoration:underline;margin-left:10px}
 dialog h3{padding:0 28px;margin:14px 0 0}#dsim{padding:0 28px 20px}#dsim .arr{display:none}
@@ -115,6 +122,7 @@ footer{padding:28px 4% 48px;color:#777;font-size:.85rem}
   <div id="rows"></div>
 </main>
 
+<div id="hov" aria-hidden="true"></div>
 <dialog id="dlg" aria-labelledby="dt">
   <button class="x" id="dx" type="button" aria-label="Close">×</button>
   <div class="dbody">
@@ -149,9 +157,48 @@ function poster(m) {
 function cardEl(m) {
   const b = el("button", { type: "button", className: "cbtn", ariaLabel: m.title }, poster(m),
     el("span", { className: "ov" }, el("b", { textContent: nm(m.title) }), el("small", { textContent: "★ " + (m.avg_rating ? m.avg_rating.toFixed(1) : "–") + "   " + yr(m.title) })));
-  b.addEventListener("click", () => openModal(m.title));
-  return el("li", { className: "card" }, b);
+  b.addEventListener("click", () => { hideHover(); openModal(m.title); });
+  const li = el("li", { className: "card" }, b);
+  if (CAN_HOVER) { li.addEventListener("mouseenter", () => scheduleHover(li, m)); li.addEventListener("mouseleave", () => scheduleHide()); }
+  return li;
 }
+/* Hover preview (desktop mouse only; phones and tablets keep tap-to-open) */
+const CAN_HOVER = matchMedia("(hover:hover) and (pointer:fine)").matches;
+const hov = $("hov"), detailsCache = new Map();
+let hovShow = null, hovHide = null, hovTitle = null;
+function getDetails(t) {
+  if (!detailsCache.has(t)) detailsCache.set(t, fetch("/api/details?title=" + encodeURIComponent(t)).then(r => r.json()).catch(() => { detailsCache.delete(t); return {}; }));
+  return detailsCache.get(t);
+}
+function hideHover() { clearTimeout(hovShow); clearTimeout(hovHide); hovTitle = null; hov.classList.remove("on"); hov.setAttribute("aria-hidden", "true"); }
+function scheduleHide() { clearTimeout(hovShow); clearTimeout(hovHide); hovHide = setTimeout(hideHover, 180); }
+function scheduleHover(li, m) { clearTimeout(hovHide); clearTimeout(hovShow); if (dlg.open) return; hovShow = setTimeout(() => showHover(li, m), 350); }
+function placeHover(li) {
+  const r = li.getBoundingClientRect(), h = hov.offsetHeight;
+  let left = Math.min(Math.max(8, r.left + r.width / 2 - 150), innerWidth - 308);
+  let top = Math.min(Math.max(8, r.top - 12), innerHeight - h - 8);
+  hov.style.left = left + "px"; hov.style.top = top + "px";
+}
+async function showHover(li, m) {
+  hovTitle = m.title;
+  const hp = el("div", { className: "hp" }, poster(m)); hp.addEventListener("click", () => { hideHover(); openModal(m.title); });
+  const body = el("div", { className: "hb" }, el("h4", { textContent: nm(m.title) }),
+    el("p", { className: "hm", textContent: [yr(m.title), m.avg_rating ? "★ " + m.avg_rating.toFixed(1) : "", m.genres.split("|").filter(Boolean).slice(0, 2).join(" / ")].filter(Boolean).join("  ·  ") }));
+  const more = el("button", { type: "button", className: "hbtn", textContent: "More info" }); more.addEventListener("click", () => { hideHover(); openModal(m.title); });
+  hov.replaceChildren(hp, body); body.append(more);
+  hov.setAttribute("aria-hidden", "false"); placeHover(li); hov.classList.add("on");
+  const d = await getDetails(m.title);
+  if (hovTitle !== m.title || !(d.plot || d.director || d.actors)) return;
+  const extra = [d.rated, d.runtime, d.imdb_rating && d.imdb_rating !== "N/A" ? "IMDb " + d.imdb_rating : ""].filter(x => x && x !== "N/A");
+  if (extra.length) body.querySelector(".hm").textContent += "  ·  " + extra.join("  ·  ");
+  const bits = [];
+  if (d.plot) bits.push(el("p", { className: "hplot", textContent: d.plot }));
+  if (d.director) bits.push(el("p", { className: "hf" }, el("b", { textContent: "Director" }), d.director));
+  if (d.actors) bits.push(el("p", { className: "hf" }, el("b", { textContent: "Cast" }), d.actors));
+  more.before(...bits); placeHover(li);
+}
+hov.addEventListener("mouseenter", () => clearTimeout(hovHide)); hov.addEventListener("mouseleave", scheduleHide);
+addEventListener("scroll", hideHover, true); addEventListener("keydown", e => { if (e.key === "Escape") hideHover(); });
 function scroller(items) {
   const sc = el("ul", { className: "scroll" }, ...items.map(cardEl));
   const arr = (d, t) => { const a = el("button", { type: "button", className: "arr " + (d < 0 ? "l" : "r"), textContent: t, ariaLabel: d < 0 ? "Scroll left" : "Scroll right" }); a.addEventListener("click", () => sc.scrollBy({ left: d * sc.clientWidth * .85, behavior: "smooth" })); return a; };
