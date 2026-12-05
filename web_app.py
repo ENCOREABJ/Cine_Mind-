@@ -38,22 +38,24 @@ def _fetch_omdb(title):
         return {}
     g = lambda k: "" if d.get(k) in (None, "N/A") else str(d[k])
     return {"director": g("Director"), "actors": g("Actors"), "plot": g("Plot"), "year": g("Year"),
-            "rated": g("Rated"), "runtime": g("Runtime"), "imdb_rating": g("imdbRating")}
+            "rated": g("Rated"), "runtime": g("Runtime"), "imdb_rating": g("imdbRating"), "awards": g("Awards"), "metascore": g("Metascore"),
+            "critic_ratings": [{"source": str(x.get("Source","")), "value": str(x.get("Value",""))} for x in d.get("Ratings", []) if isinstance(x,dict)]}
 
 @app.get("/api/details")
 def details():
     title = request.args.get("title", "")
-    if title in DETAILS: return jsonify(DETAILS[title])
+    if title in DETAILS and ("awards" in DETAILS[title] or title in _NO_DETAILS): return jsonify(DETAILS[title])
     if title in engine.title_to_id and title not in _NO_DETAILS:
         found = _fetch_omdb(title)       # fetched live the first time a movie is opened, then kept in memory
-        if found: DETAILS[title] = found; return jsonify(found)
+        if found: DETAILS[title] = {**DETAILS.get(title, {}), **found}; return jsonify(DETAILS[title])
         if found == {}: _NO_DETAILS.add(title)
-    return jsonify({})
+    return jsonify(DETAILS.get(title, {}))
 
 
 # Watchmode enrichment is optional; never expose the API key to browsers.
 _WM_CACHE = {}
 _WM_CALLS = []
+_WM_LOGOS = {}
 def _wm_get(path, params):
     key = os.environ.get("WATCHMODE_API_KEY")
     if not key: raise ValueError("Watchmode not configured")
@@ -91,6 +93,15 @@ def watchmode():
                 sources = _wm_get(f"title/{ident}/sources/", {"regions":region})
                 data["sources"] = [{k:x.get(k) for k in ("name","type","web_url","region")} for x in sources if isinstance(x,dict) and x.get("region")==region][:20]
                 data["region"] = region
+                if not _WM_LOGOS:
+                    try:
+                        for item in _wm_get("sources/", {}):
+                            if isinstance(item, dict) and item.get("logo_100px"):
+                                _WM_LOGOS[item.get("id")] = item["logo_100px"]
+                    except Exception:
+                        pass
+                for entry, source in zip(data["sources"], [x for x in sources if isinstance(x,dict) and x.get("region")==region][:20]):
+                    entry["logo"] = _WM_LOGOS.get(source.get("source_id"), "")
             except Exception:
                 pass
         _WM_CACHE[title] = (now,data)
@@ -99,6 +110,35 @@ def watchmode():
         return jsonify(error="watchmode_http_error", upstream_status=e.code), 503
     except Exception as e:
         return jsonify(error="watchmode_request_failed", kind=type(e).__name__), 503
+
+
+
+@app.route("/api/reviews", methods=["GET", "POST"])
+def reviews():
+    body = request.get_json(silent=True) or {} if request.method == "POST" else {}
+    title = body.get("title") if request.method == "POST" else request.args.get("title", "")
+    if not isinstance(title, str) or title not in engine.title_to_id:
+        return jsonify(error="Unknown movie"), 404
+    uid = session.get("uid")
+    if request.method == "POST":
+        if not uid or not users.get_user(uid): return jsonify(error="Sign in to write a review."), 401
+        if _rate_limited(5, 60, "reviews"): return jsonify(error="Please wait before posting again."), 429
+        review = body.get("review", "")
+        if not isinstance(review, str) or not 5 <= len(review.strip()) <= 500:
+            return jsonify(error="Write between 5 and 500 characters."), 400
+    con = users.connect()
+    try:
+        with con:
+            con.execute("""CREATE TABLE IF NOT EXISTS movie_reviews (
+                user_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                title TEXT NOT NULL, review TEXT NOT NULL, updated_at REAL NOT NULL,
+                PRIMARY KEY(user_id,title))""")
+            if request.method == "POST":
+                con.execute("INSERT INTO movie_reviews VALUES (?,?,?,?) ON CONFLICT(user_id,title) DO UPDATE SET review=excluded.review, updated_at=excluded.updated_at", (uid,title,review.strip(),time.time()))
+            rows = con.execute("SELECT a.username,r.review,r.user_id FROM movie_reviews r JOIN accounts a ON a.id=r.user_id WHERE r.title=? ORDER BY r.updated_at DESC LIMIT 5", (title,)).fetchall()
+        return jsonify(reviews=[{"username":x[0],"review":x[1],"mine":x[2]==uid} for x in rows])
+    finally:
+        con.close()
 
 
 @app.get("/api/similar")
