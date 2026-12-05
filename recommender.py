@@ -18,15 +18,17 @@ DATA_DIR = Path(__file__).parent / "data"
 
 class MovieRecommender:
     def __init__(self, movies_path=None, ratings_path=None):
-        movies_path = movies_path or DATA_DIR / "movies.csv"
-        ratings_path = ratings_path or DATA_DIR / "ratings.csv"
-        self.movies, self.ratings = self._load_and_clean(movies_path, ratings_path)
+        if movies_path is None and ratings_path is None:
+            import db                                    # default: read from the SQL database
+            movies, ratings = db.load_frames()
+        else:                                            # still possible to pass CSV files directly
+            movies = pd.read_csv(movies_path or DATA_DIR / "movies.csv")
+            ratings = pd.read_csv(ratings_path or DATA_DIR / "ratings.csv")
+        self.movies, self.ratings = self._clean(movies, ratings)
         self._build_models()
 
     @staticmethod
-    def _load_and_clean(movies_path, ratings_path):
-        movies = pd.read_csv(movies_path)
-        ratings = pd.read_csv(ratings_path)
+    def _clean(movies, ratings):
         movies = movies.drop_duplicates("movieId").dropna(subset=["title"]).copy()
         movies["title"] = movies["title"].astype(str).str.replace(
             r"^(.*), (The|A|An) (\(\d{4}\))$", r"\2 \1 \3", regex=True
@@ -112,6 +114,8 @@ class MovieRecommender:
     def recommend_for_prompt(self, prompt, n=8, parsed=None):
         """Rank catalogue against a natural-language preference/query."""
         parsed = parsed or {}
+        # Drop negated phrases ("no horror") so they don't pull horror movies INTO the results.
+        prompt = re.sub(r"\b(?:no|without|not|avoid|except|hate|skip)\s+(?:any\s+|too\s+|much\s+)?[a-z-]+", " ", prompt.lower())
         query_parts = [prompt]
         query_parts += parsed.get("genres", [])
         query_parts += parsed.get("keywords", [])
@@ -136,10 +140,11 @@ class MovieRecommender:
         negative = [str(x).lower() for x in (parsed.get("avoid_genres", []) or [])]
         if negative:
             penalty = self.movies["genres"].str.lower().apply(lambda x: sum(g in x for g in negative)).values
-            scores -= 0.20 * pd.Series(np.minimum(penalty, 1), index=scores.index)
+            scores -= 0.60 * pd.Series(np.minimum(penalty, 1), index=scores.index)
 
         quality = self.movies.set_index("movieId")["quality"]
         scores += 0.025 * ((quality.reindex(scores.index).fillna(0) - 3.0) / 2.0)
+        scores = scores.drop(index=valid, errors="ignore")  # don't recommend the movie they named
         return self._format(scores.sort_values(ascending=False).head(n))
 
     def recommend_for_user(self, user_id, n=5, alpha=0.5):
