@@ -1,5 +1,5 @@
 """CineMind Flask web application."""
-import json, os, re, time, urllib.parse, urllib.request
+import json, os, re, time, urllib.parse, urllib.request, urllib.error
 from datetime import timedelta
 from flask import Flask, jsonify, render_template, request, session
 from recommender import MovieRecommender
@@ -68,8 +68,8 @@ def _wm_get(path, params):
 @app.get("/api/watchmode")
 def watchmode():
     title = request.args.get("title", "")
-    if title not in engine.title_to_id: return jsonify({})
-    if not os.environ.get("WATCHMODE_API_KEY"): return jsonify({})
+    if title not in engine.title_to_id: return jsonify(error="movie_not_in_catalog"), 404
+    if not os.environ.get("WATCHMODE_API_KEY"): return jsonify(error="watchmode_key_missing"), 503
     now = time.time()
     cached = _WM_CACHE.get(title)
     if cached and now-cached[0] < 7*86400: return jsonify(cached[1])
@@ -78,10 +78,10 @@ def watchmode():
     name, year = (match.group(1), int(match.group(2))) if match else (title, None)
     name = re.sub(r"^(.*), (The|A|An)$", r"\2 \1", name)
     try:
-        found = _wm_get("search/", {"search_field":"name", "search_value":name})
+        found = _wm_get("autocomplete-search/", {"search_value":name, "search_type":3})
         normalize = lambda x: re.sub(r"[^\w]", "", str(x).casefold())
-        candidates = [x for x in found.get("title_results", []) if x.get("type") == "movie" and normalize(x.get("name")) == normalize(name) and (year is None or str(x.get("year")) == str(year))]
-        data = {}
+        candidates = [x for x in found.get("results", []) if x.get("type") == "movie" and normalize(x.get("name")) == normalize(name) and (year is None or str(x.get("year")) == str(year))]
+        data = {"error":"movie_not_matched"}
         if candidates:
             ident = int(candidates[0]["id"])
             d = _wm_get(f"title/{ident}/details/", {})
@@ -95,8 +95,10 @@ def watchmode():
                 pass
         _WM_CACHE[title] = (now,data)
         return jsonify(data)
-    except Exception:
-        return jsonify({}), 503
+    except urllib.error.HTTPError as e:
+        return jsonify(error="watchmode_http_error", upstream_status=e.code), 503
+    except Exception as e:
+        return jsonify(error="watchmode_request_failed", kind=type(e).__name__), 503
 
 
 @app.get("/api/similar")
