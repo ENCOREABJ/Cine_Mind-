@@ -135,7 +135,7 @@ body{background:radial-gradient(ellipse at 70% 10%,#30251b 0%,transparent 45%),#
 @media(max-width:600px){.logo{font-size:1rem;letter-spacing:2px}.nav{gap:10px;padding:12px 4%}.hero{min-height:320px}.hero-in{padding:22px}.ai-box{flex-direction:column}.card{flex-basis:130px}.row h2{padding-right:0}}
 
 .hero{min-height:300px}.hero-in{padding:26px}.dashboard{margin-top:18px;margin-bottom:18px}.genres{margin-top:16px;margin-bottom:16px}.popular-item .poster{width:135px;height:76px}.trailer-frame{width:100%;aspect-ratio:16/9;border:0;border-radius:12px}.stream-links{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.stream-links a{color:white;border:1px solid #555;padding:8px 12px;border-radius:20px;text-decoration:none}.wm-credit{color:#aaa;font-size:.8rem}.trailer-area{padding:15px 0}.btns{flex-wrap:wrap}
-.stream-links a{display:flex;align-items:center;gap:10px;border-radius:12px}.stream-links img{width:42px;height:42px;object-fit:contain;border-radius:8px}.movie-extra{margin:18px 0;padding:16px;border:1px solid #ffffff20;border-radius:14px}.movie-extra h3{margin:0 0 10px}.movie-extra p{color:#ddd;white-space:pre-wrap;overflow-wrap:anywhere}.score-chip{display:inline-block;padding:8px 12px;margin:4px;background:#292929;border-radius:8px}.movie-extra textarea{width:100%;box-sizing:border-box;background:#111;color:white;border:1px solid #555;border-radius:10px;padding:12px;font:inherit;resize:vertical}.review-card{border-bottom:1px solid #444;padding:10px 0}.review-card p{margin:6px 0}.movie-extra a{color:#ddd}.trailer-area a{color:#ddd}</style>
+.stream-links a{display:flex;align-items:center;gap:10px;border-radius:12px}.stream-links img{width:42px;height:42px;object-fit:contain;border-radius:8px}.movie-extra{margin:18px 0;padding:16px;border:1px solid #ffffff20;border-radius:14px}.movie-extra h3{margin:0 0 10px}.movie-extra p{color:#ddd;white-space:pre-wrap;overflow-wrap:anywhere}.score-chip{display:inline-block;padding:8px 12px;margin:4px;background:#292929;border-radius:8px}.movie-extra textarea{width:100%;box-sizing:border-box;background:#111;color:white;border:1px solid #555;border-radius:10px;padding:12px;font:inherit;resize:vertical}.review-card{border-bottom:1px solid #444;padding:10px 0}.review-card p{margin:6px 0}.movie-extra a{color:#ddd}.trailer-area a{color:#ddd}.di .movie-extra{margin:8px 0;padding:9px 12px}.di .movie-extra h3{font-size:.95rem;margin:0 0 4px}.di .movie-extra p{font-size:.85rem;margin:0}.di .score-chip{font-size:.78rem;padding:5px 8px;margin:2px}.external-reviews{display:flex;flex-wrap:wrap;gap:10px;font-size:.78rem;margin-top:5px}.external-reviews a{color:#ddd}.di #dinfo #dplot{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}</style>
 </head>
 <body>
 <nav class="nav" id="nav">
@@ -202,10 +202,10 @@ body{background:radial-gradient(ellipse at 70% 10%,#30251b 0%,transparent 45%),#
     <div class="dp" id="dp"></div>
     <div class="di"><h2 id="dt"></h2><p class="meta" id="dm"></p><div class="tags" id="dtags"></div>
       <div id="dinfo" hidden><p id="dplot"></p><p class="fact"><b>Director</b> <span id="ddir"></span></p><p class="fact"><b>Cast</b> <span id="dcast"></span></p></div>
-      <div id="dact"></div><button class="btn play" id="trailerBtn" type="button">▶ Watch trailer</button>
+      <section class="movie-extra" id="awardsArea" hidden><h3>🏆 Awards & recognition</h3><p id="awardText"></p></section><section class="movie-extra" id="criticArea" hidden><h3>Critic & audience ratings</h3><div id="criticScores"></div><div id="externalReviews" class="external-reviews"></div></section><div id="dact"></div><button class="btn play" id="trailerBtn" type="button">▶ Watch trailer</button>
       <div>Your rating<br><span class="stars" id="dstars"></span><button class="link" id="drm" type="button" hidden>Remove</button></div></div>
   </div>
-  <section id="trailerArea" class="trailer-area" hidden></section><section id="streamArea" hidden><h3>Where to watch</h3><div id="streamLinks" class="stream-links"></div><small class="wm-credit">Streaming data by <a href="https://www.watchmode.com/" target="_blank" rel="noopener noreferrer">Watchmode</a></small></section><section class="movie-extra" id="awardsArea" hidden><h3>🏆 Awards & recognition</h3><p id="awardText"></p></section><section class="movie-extra" id="criticArea" hidden><h3>Critic & audience ratings</h3><div id="criticScores"></div></section><section class="movie-extra" id="reviewArea"><h3>Community reviews</h3><div id="reviewList"></div><textarea id="reviewInput" maxlength="500" rows="3" placeholder="Share your opinion about this movie"></textarea><button class="btn" id="reviewSubmit" type="button">Post review</button><p id="reviewStatus" aria-live="polite"></p></section><h3>More like this</h3><div id="dsim"></div>
+  <section id="trailerArea" class="trailer-area" hidden></section><section id="streamArea" hidden><h3>Where to watch</h3><div id="streamLinks" class="stream-links"></div><small class="wm-credit">Streaming data by <a href="https://www.watchmode.com/" target="_blank" rel="noopener noreferrer">Watchmode</a></small></section><section class="movie-extra" id="reviewArea"><h3>Community reviews</h3><div id="reviewList"></div><textarea id="reviewInput" maxlength="500" rows="3" placeholder="Share your opinion about this movie"></textarea><button class="btn" id="reviewSubmit" type="button">Post review</button><p id="reviewStatus" aria-live="polite"></p></section><h3>More like this</h3><div id="dsim"></div>
 </dialog>
 <footer>CineMind is a student project. Picks use cosine similarity on ratings and genres.<br>Posters and movie details (cast, director, plot) come from OMDb and TMDB. Your watched, wishlist and like/dislike choices are saved only in this browser. This product is not endorsed or certified by TMDB. Additional movie and streaming data by <a href="https://www.watchmode.com/" target="_blank" rel="noopener noreferrer">Watchmode</a>.</footer>
 
@@ -249,7 +249,12 @@ function showAwards(d){
  const scores=(d.critic_ratings||[]).filter(x=>x.source&&x.value);
  if(!scores.length&&d.imdb_rating)scores.push({source:"IMDb",value:d.imdb_rating+"/10"});
  $("criticScores").replaceChildren(...scores.map(x=>el("span",{className:"score-chip",textContent:x.source+" · "+x.value})));
- $("criticArea").hidden=!scores.length;
+ $("criticArea").hidden=false;
+ const links=$("externalReviews");links.replaceChildren();
+ const t=$("dlg").dataset.t||"";
+ const imdb=/^tt\d+$/.test(d.imdb_id||"")?"https://www.imdb.com/title/"+d.imdb_id+"/reviews/":"https://www.imdb.com/find/?q="+encodeURIComponent(t);
+ links.append(el("a",{href:imdb,target:"_blank",rel:"noopener noreferrer",textContent:"IMDb audience reviews ↗"}),el("a",{href:"https://www.rottentomatoes.com/search?search="+encodeURIComponent(nm(t)),target:"_blank",rel:"noopener noreferrer",textContent:"Rotten Tomatoes reviews ↗"}));
+ if(!scores.length)$("criticScores").textContent="External ratings unavailable for this title.";
 }
 const MOVIES = {{ movies|tojson }};
 const byTitle = Object.fromEntries(MOVIES.map(m => [m.title, m]));
