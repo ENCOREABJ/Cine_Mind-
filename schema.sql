@@ -20,6 +20,18 @@ CREATE TABLE IF NOT EXISTS movie_genres (
     PRIMARY KEY (movie_id, genre_id)
 );
 
+-- extra facts about a movie (filled from data/details.csv, which fetch_details_omdb.py creates)
+CREATE TABLE IF NOT EXISTS movie_details (
+    movie_id    INTEGER PRIMARY KEY REFERENCES movies(movie_id) ON DELETE CASCADE,
+    year        TEXT    NOT NULL DEFAULT '',
+    rated       TEXT    NOT NULL DEFAULT '',
+    runtime     TEXT    NOT NULL DEFAULT '',
+    director    TEXT    NOT NULL DEFAULT '',
+    actors      TEXT    NOT NULL DEFAULT '',
+    plot        TEXT    NOT NULL DEFAULT '',
+    imdb_rating TEXT    NOT NULL DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS users (
     user_id     INTEGER PRIMARY KEY
 );
