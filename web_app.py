@@ -49,18 +49,31 @@ def details():
 def similar():
     title=request.args.get("title","")
     if title not in engine.title_to_id: return jsonify(results=[])
-    n=min(max(int(request.args.get("n",12)),1),20)
+    try: n=min(max(int(request.args.get("n",12)),1),20)
+    except ValueError: n=12
     df=engine.similar_movies(title,n=n).fillna(0)
     return jsonify(results=df.to_dict("records"))
 
 @app.post("/api/recommend")
 def recommend():
     body=request.get_json(silent=True) or {}
-    ratings={t:float(r) for t,r in (body.get("ratings") or {}).items()}
-    n=min(max(int(body.get("n",6)),1),20)
-    alpha=min(max(float(body.get("alpha",0.5)),0.0),1.0)
+    raw=body.get("ratings") or {}
+    if not isinstance(raw,dict): return jsonify(results=[],error="ratings must be an object of title: number."),400
+    ratings={}
+    for title,r in raw.items():
+        try: v=float(r)
+        except (TypeError,ValueError): return jsonify(results=[],error="Ratings must be numbers."),400
+        if not 0.5<=v<=5: return jsonify(results=[],error="Ratings must be between 0.5 and 5."),400
+        ratings[str(title)]=v
+    try:
+        n=min(max(int(body.get("n",6)),1),20)
+        alpha=float(body.get("alpha",0.5)); alpha=min(max(alpha,0.0),1.0) if alpha==alpha else 0.5
+    except (TypeError,ValueError): return jsonify(results=[],error="n and alpha must be numbers."),400
+    exclude=body.get("exclude") or []
+    exclude={str(x) for x in exclude[:700]} if isinstance(exclude,list) else set()   # e.g. movies the visitor already watched
     if not ratings: return jsonify(results=[])
-    df=engine.recommend_for_ratings(ratings,n=n,alpha=alpha).fillna(0)
+    df=engine.recommend_for_ratings(ratings,n=min(n+len(exclude),len(engine.title_to_id)),alpha=alpha).fillna(0)
+    df=df[~df["title"].isin(exclude)].head(n).copy()
     top=float(df["score"].max()) if len(df) else 1.0
     df["match"]=(df["score"].clip(lower=0)/top).round(3) if top else 0
     return jsonify(results=df.to_dict("records"))
