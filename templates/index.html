@@ -133,6 +133,8 @@ body{background:radial-gradient(ellipse at 70% 10%,#30251b 0%,transparent 45%),#
 .moods{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 @media(max-width:900px){.dashboard{grid-template-columns:1fr}.navlinks{display:none}.popular-panel{display:none}.card{flex-basis:150px}}
 @media(max-width:600px){.logo{font-size:1rem;letter-spacing:2px}.nav{gap:10px;padding:12px 4%}.hero{min-height:320px}.hero-in{padding:22px}.ai-box{flex-direction:column}.card{flex-basis:130px}.row h2{padding-right:0}}
+
+.hero{min-height:300px}.hero-in{padding:26px}.dashboard{margin-top:18px;margin-bottom:18px}.genres{margin-top:16px;margin-bottom:16px}.popular-item .poster{width:135px;height:76px}.trailer-frame{width:100%;aspect-ratio:16/9;border:0;border-radius:12px}.stream-links{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.stream-links a{color:white;border:1px solid #555;padding:8px 12px;border-radius:20px;text-decoration:none}.wm-credit{color:#aaa;font-size:.8rem}.trailer-area{padding:15px 0}.btns{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -152,7 +154,7 @@ body{background:radial-gradient(ellipse at 70% 10%,#30251b 0%,transparent 45%),#
       <p class="kicker">FEATURED</p>
       <h1 id="ht"></h1>
       <p class="meta" id="hm"></p><p class="hero-description" id="heroPlot"></p>
-      <div class="btns"><button class="btn play" id="hb1" type="button">More info</button><button class="btn" id="hb2" type="button">+ I've seen this</button></div>
+      <div class="btns"><button class="btn play" id="hb1" type="button">More info</button><button class="btn play" id="heroTrailer" type="button">▶ Watch trailer</button><button class="btn" id="hb2" type="button">+ I've seen this</button></div>
     </div>
     <div class="hposter" id="hp"></div>
   </div>
@@ -200,14 +202,34 @@ body{background:radial-gradient(ellipse at 70% 10%,#30251b 0%,transparent 45%),#
     <div class="dp" id="dp"></div>
     <div class="di"><h2 id="dt"></h2><p class="meta" id="dm"></p><div class="tags" id="dtags"></div>
       <div id="dinfo" hidden><p id="dplot"></p><p class="fact"><b>Director</b> <span id="ddir"></span></p><p class="fact"><b>Cast</b> <span id="dcast"></span></p></div>
-      <div id="dact"></div><button class="btn play" id="trailerBtn" type="button">▶ Find trailer</button>
+      <div id="dact"></div><button class="btn play" id="trailerBtn" type="button">▶ Watch trailer</button>
       <div>Your rating<br><span class="stars" id="dstars"></span><button class="link" id="drm" type="button" hidden>Remove</button></div></div>
   </div>
-  <h3>More like this</h3><div id="dsim"></div>
+  <section id="trailerArea" class="trailer-area" hidden></section><section id="streamArea" hidden><h3>Where to watch</h3><div id="streamLinks" class="stream-links"></div><small class="wm-credit">Streaming data by <a href="https://www.watchmode.com/" target="_blank" rel="noopener noreferrer">Watchmode</a></small></section><h3>More like this</h3><div id="dsim"></div>
 </dialog>
-<footer>CineMind is a student project. Picks use cosine similarity on ratings and genres.<br>Posters and movie details (cast, director, plot) come from OMDb and TMDB. Your watched, wishlist and like/dislike choices are saved only in this browser. This product is not endorsed or certified by TMDB.</footer>
+<footer>CineMind is a student project. Picks use cosine similarity on ratings and genres.<br>Posters and movie details (cast, director, plot) come from OMDb and TMDB. Your watched, wishlist and like/dislike choices are saved only in this browser. This product is not endorsed or certified by TMDB. Additional movie and streaming data by <a href="https://www.watchmode.com/" target="_blank" rel="noopener noreferrer">Watchmode</a>.</footer>
 
 <script>
+const wmCache = new Map();
+function watchData(t){
+  if(!wmCache.has(t)) wmCache.set(t,fetch("/api/watchmode?title="+encodeURIComponent(t)).then(r=>{if(!r.ok)throw Error();return r.json();}).catch(()=>{wmCache.delete(t);return {};}));
+  return wmCache.get(t);
+}
+function safeHttps(value){try{const u=new URL(value);return u.protocol==="https:"?u.href:"";}catch{return "";}}
+function youtubeId(value){try{const u=new URL(value);let id=u.hostname==="youtu.be"?u.pathname.slice(1):["youtube.com","www.youtube.com","m.youtube.com"].includes(u.hostname)?(u.searchParams.get("v")||u.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1]):"";return /^[\w-]{11}$/.test(id||"")?id:"";}catch{return "";}}
+async function showTrailer(t){
+ const area=$("trailerArea");area.hidden=false;area.textContent="Finding trailer…";
+ const d=await watchData(t);if(!$("dlg").open||$("dlg").dataset.t!==t)return;
+ const id=youtubeId(d.trailer);area.replaceChildren();
+ if(id){const frame=el("iframe",{className:"trailer-frame",title:"Movie trailer",src:"https://www.youtube-nocookie.com/embed/"+id});frame.setAttribute("allow","encrypted-media; picture-in-picture; fullscreen");frame.setAttribute("allowfullscreen","");area.append(frame);}
+ const link=el("a",{textContent:id?"Open trailer on YouTube":"Find trailer on YouTube",href:id?"https://www.youtube.com/watch?v="+id:"https://www.youtube.com/results?search_query="+encodeURIComponent(t+" official trailer"),target:"_blank",rel:"noopener noreferrer"});area.append(link);area.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+function showStreams(t,d){
+ if(!$("dlg").open||$("dlg").dataset.t!==t)return;
+ const links=$("streamLinks");links.replaceChildren();
+ const seen=new Set();for(const x of d.sources||[]){const href=safeHttps(x.web_url);const label=x.name+" · "+(x.type||"");if(!href||seen.has(label))continue;seen.add(label);links.append(el("a",{href,target:"_blank",rel:"noopener noreferrer",textContent:label}));}
+ $("streamArea").hidden=!links.children.length;
+}
 const MOVIES = {{ movies|tojson }};
 const byTitle = Object.fromEntries(MOVIES.map(m => [m.title, m]));
 const PROFILES = {"Sci-fi fan": ["Sci-Fi", "Romance"], "Romance fan": ["Romance", "Horror"], "Family night": ["Animation", "Horror"], "Thriller fan": ["Thriller", "Musical"]};
@@ -342,9 +364,10 @@ function setHero(m) {
   if (!s0) bg.style.background = grad(m.title);
   else {
     bg.style.background = `url("${s0}") center 18%/cover`;                       // sharp poster, full width
-    const big = s0.replace(/_SX\d+/, "_SX1280");                                   // ask for a larger copy and swap it in once loaded
+    const big = s0;                                   // ask for a larger copy and swap it in once loaded
     if (big !== s0) { const im = new Image(); im.referrerPolicy = "no-referrer"; im.onload = () => { if (feat === m) bg.style.background = `url("${big}") center 18%/cover`; }; im.src = big; }
   }
+  watchData(m.title).then(d=>{const url=safeHttps(d.backdrop);if(feat===m&&url){const im=new Image();im.onload=()=>{if(feat===m)bg.style.background="url("+JSON.stringify(url)+") center/cover";};im.src=url;}});
   $("ht").textContent = nm(m.title);
   $("heroPlot").textContent = "";
   getDetails(m.title).then(d => { if(feat === m) $("heroPlot").textContent = d.plot && d.plot !== "N/A" ? d.plot : ""; });
@@ -357,6 +380,7 @@ setInterval(() => {
   $("htxt").classList.add("fade"); $("hbg").style.opacity = .3;
   setTimeout(() => { for (let k = 0; k < heroList.length; k++) { hi = (hi + 1) % heroList.length; if (!isHidden(heroList[hi].title)) break; } setHero(heroList[hi]); $("htxt").classList.remove("fade"); $("hbg").style.opacity = 1; }, 500);
 }, 9000);
+$("heroTrailer").addEventListener("click",()=>{const t=feat.title;openModal(t);showTrailer(t);});
 $("hb1").addEventListener("click", () => openModal(feat.title));
 $("hb2").addEventListener("click", () => { toggle("watched", feat.title); $("hb2").textContent = lib.watched.has(feat.title) ? "✓ Watched" : "+ I've seen this"; });
 window.addEventListener("scroll", () => $("nav").classList.toggle("solid", scrollY > 40));
@@ -384,7 +408,8 @@ function drawStars(t) {
 }
 async function openModal(t) {
   const m = byTitle[t]; if (!m) return;
-  $("trailerBtn").onclick = () => window.open("https://www.youtube.com/results?search_query="+encodeURIComponent(nm(t)+" "+yr(t)+" official trailer"),"_blank","noopener,noreferrer");
+  $("trailerArea").replaceChildren(); $("trailerArea").hidden=true; $("streamArea").hidden=true;
+  $("trailerBtn").onclick = () => showTrailer(t);
   dlg.dataset.t = t; $("dp").replaceChildren(poster(m)); $("dt").textContent = nm(t);
   $("dm").textContent = [yr(t), m.avg_rating ? "★ " + m.avg_rating.toFixed(1) + " viewer rating" : "", m.n ? m.n + " ratings" : ""].filter(Boolean).join("  ·  ");
   $("dtags").replaceChildren(...m.genres.split("|").filter(Boolean).map(g => el("span", { textContent: g })));
@@ -399,6 +424,7 @@ async function openModal(t) {
   }).catch(() => {});
   drawStars(t); $("dsim").replaceChildren(skeleton());
   if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
+  watchData(t).then(d=>showStreams(t,d));
   try {
     const { results } = await (await fetch("/api/similar?title=" + encodeURIComponent(t))).json();
     if (dlg.dataset.t === t) $("dsim").replaceChildren(scroller(results.map(x => byTitle[x.title]).filter(Boolean)));
@@ -551,6 +577,7 @@ function filterGenre(genre,button){
 }
 function pickMood(mood){$("aiq").value=mood;askCineMind();}
 renderPopular();
+$("dlg").addEventListener("close",()=>{$("trailerArea").replaceChildren();$("trailerArea").hidden=true;});
 </script>
 </body>
 </html>
