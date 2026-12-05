@@ -50,6 +50,55 @@ def details():
         if found == {}: _NO_DETAILS.add(title)
     return jsonify({})
 
+
+# Watchmode enrichment is optional; never expose the API key to browsers.
+_WM_CACHE = {}
+_WM_CALLS = []
+def _wm_get(path, params):
+    key = os.environ.get("WATCHMODE_API_KEY")
+    if not key: raise ValueError("Watchmode not configured")
+    now = time.time()
+    _WM_CALLS[:] = [t for t in _WM_CALLS if now-t < 86400]
+    if len(_WM_CALLS) >= 70: raise ValueError("Daily request budget reached")
+    _WM_CALLS.append(now)
+    req = urllib.request.Request("https://api.watchmode.com/v1/" + path + "?" + urllib.parse.urlencode(params), headers={"X-API-Key": key})
+    with urllib.request.urlopen(req, timeout=6) as response:
+        return json.load(response)
+
+@app.get("/api/watchmode")
+def watchmode():
+    title = request.args.get("title", "")
+    if title not in engine.title_to_id: return jsonify({})
+    if not os.environ.get("WATCHMODE_API_KEY"): return jsonify({})
+    now = time.time()
+    cached = _WM_CACHE.get(title)
+    if cached and now-cached[0] < 7*86400: return jsonify(cached[1])
+    if _rate_limited(12, 60, "watchmode"): return jsonify({}), 429
+    match = re.match(r"^(.*?)\s*\((\d{4})\)$", title)
+    name, year = (match.group(1), int(match.group(2))) if match else (title, None)
+    name = re.sub(r"^(.*), (The|A|An)$", r"\2 \1", name)
+    try:
+        found = _wm_get("search/", {"search_field":"name", "search_value":name})
+        normalize = lambda x: re.sub(r"[^\w]", "", str(x).casefold())
+        candidates = [x for x in found.get("title_results", []) if x.get("type") == "movie" and normalize(x.get("name")) == normalize(name) and (year is None or str(x.get("year")) == str(year))]
+        data = {}
+        if candidates:
+            ident = int(candidates[0]["id"])
+            d = _wm_get(f"title/{ident}/details/", {})
+            data = {k:d.get(k) for k in ("trailer","backdrop","poster","plot_overview","runtime_minutes","user_rating")}
+            try:
+                region = os.environ.get("WATCHMODE_REGION", "IN")
+                sources = _wm_get(f"title/{ident}/sources/", {"regions":region})
+                data["sources"] = [{k:x.get(k) for k in ("name","type","web_url","region")} for x in sources if isinstance(x,dict) and x.get("region")==region][:20]
+                data["region"] = region
+            except Exception:
+                pass
+        _WM_CACHE[title] = (now,data)
+        return jsonify(data)
+    except Exception:
+        return jsonify({}), 503
+
+
 @app.get("/api/similar")
 def similar():
     title=request.args.get("title","")
