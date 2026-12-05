@@ -22,7 +22,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .search li{padding:9px 10px;border-radius:4px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
 .search li:hover,.search li.active{background:#333}.search small{color:var(--muted)}
 .hero{position:relative;min-height:min(80vh,640px);display:flex;align-items:flex-end;overflow:hidden}
-.hbg{position:absolute;inset:-30px;background:#222 center/cover;filter:blur(26px) brightness(.5);transform:scale(1.1);transition:opacity .5s}
+.hbg{position:absolute;inset:0;background:#222 center 18%/cover;filter:brightness(.62);transition:opacity .5s}
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,var(--bg) 3%,transparent 55%),linear-gradient(to right,#000b,transparent 70%)}
 .hero-in{position:relative;z-index:2;width:100%;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;padding:120px 4% 44px}
 .hero-in .txt{max-width:560px;transition:opacity .5s}.fade{opacity:0}
@@ -82,6 +82,20 @@ dialog::backdrop{background:#000c}
 .acts.mini{gap:6px;margin:10px 0 0}.acts.mini button{padding:5px 11px;font-size:1rem}
 .lib{padding:12px 4% 0;color:var(--muted);font-size:.9rem;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 .lib b{color:#fff}.lib button{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:.85rem}
+.acct{background:none;border:1px solid #777;color:#fff;border-radius:4px;padding:8px 14px;cursor:pointer;white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis}
+.acct:hover{background:#fff2}
+#auth{width:min(420px,92vw);border:0;border-radius:12px;background:#181818;color:#fff;padding:26px}
+#auth::backdrop{background:#000d}
+#auth h2{margin:0 0 6px;font-size:1.5rem}.asub{color:#bbb;margin:0 0 14px;font-size:.92rem}
+.atabs{display:flex;gap:6px;margin-bottom:12px}.atabs button{flex:1;padding:9px;border:0;border-radius:6px;background:#2a2a2a;color:#ccc;cursor:pointer;font-weight:700}
+.atabs button.on{background:#fff;color:#000}
+#auth label{display:block;margin:10px 0;font-size:.85rem;color:#bbb}
+#auth input{display:block;width:100%;margin-top:4px;padding:10px 12px;border-radius:6px;border:1px solid #555;background:#0d0d0d;color:#fff;font:inherit}
+.aerr{min-height:1.2em;color:#ff7b7b;font-size:.85rem;margin:8px 0}
+.abtn{width:100%;padding:11px;border:0;border-radius:6px;background:var(--red);color:#fff;font-weight:700;font-size:1rem;cursor:pointer}
+.abtn:disabled{opacity:.6}
+.alink{width:100%;margin-top:8px;padding:9px;border:0;background:none;color:#ccc;text-decoration:underline;cursor:pointer}
+.anote{color:#888;font-size:.76rem;line-height:1.4;margin:12px 0 0}.apanel p{color:#ccc}
 #dinfo{margin:6px 0 14px}#dplot{margin:0 0 10px;line-height:1.45;color:#ddd}.fact{margin:4px 0;color:#bbb;font-size:.92rem}.fact b{color:#fff;margin-right:6px}
 .link{background:none;border:0;color:var(--muted);text-decoration:underline;margin-left:10px}
 dialog h3{padding:0 28px;margin:14px 0 0}#dsim{padding:0 28px 20px}#dsim .arr{display:none}
@@ -96,6 +110,7 @@ footer{padding:28px 4% 48px;color:#777;font-size:.85rem}
     <input id="q" type="text" placeholder="Search movies" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggest" aria-label="Search movies">
     <ul id="suggest" role="listbox" hidden></ul>
   </div>
+  <button class="acct" id="acct" type="button">Log in</button>
 </nav>
 
 <header class="hero">
@@ -129,6 +144,25 @@ footer{padding:28px 4% 48px;color:#777;font-size:.85rem}
   <div id="rows"></div>
 </main>
 
+<dialog id="auth" aria-labelledby="atitle">
+  <form id="aform">
+    <h2 id="atitle">Welcome to CineMind</h2>
+    <p class="asub">Log in to save your watched list, wishlist and likes, and get picks built around your taste.</p>
+    <div class="atabs"><button type="button" id="tabin" class="on">Log in</button><button type="button" id="tabup">Create account</button></div>
+    <label>Username<input id="au" name="username" autocomplete="username" required minlength="3" maxlength="30"></label>
+    <label>Password<input id="ap" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128"></label>
+    <p class="aerr" id="aerr" role="alert"></p>
+    <button class="abtn" id="asub" type="submit">Log in</button>
+    <button class="alink" id="aguest" type="button">Continue as guest</button>
+    <p class="anote" id="anote">We store your username, a hashed password and your lists. We cannot see or recover your password. Guests are saved only in this browser.</p>
+  </form>
+  <div class="apanel" id="apanel" hidden>
+    <h2>Your account</h2><p>Signed in as <b id="aname"></b>. Your lists are saved to this account.</p>
+    <button class="abtn" id="alogout" type="button">Log out</button>
+    <button class="alink" id="adel" type="button">Delete my account</button>
+    <button class="alink" id="aclose" type="button">Close</button>
+  </div>
+</dialog>
 <div id="hov" aria-hidden="true"></div>
 <dialog id="dlg" aria-labelledby="dt">
   <button class="x" id="dx" type="button" aria-label="Close">×</button>
@@ -159,7 +193,7 @@ let mine = {}, timer = null;
 /* library: watched / wishlist / like / dislike. Saved in this browser only (localStorage), no account needed. */
 const LIB_KEY = "cinemind_v1";
 const lib = { watched: new Set(), wish: new Set(), liked: new Set(), disliked: new Set() };
-let dirty = false;
+let dirty = false, currentUser = null, saveTimer = null;
 (function loadState() {
   try {
     const d = JSON.parse(localStorage.getItem(LIB_KEY) || "{}");
@@ -167,8 +201,10 @@ let dirty = false;
     if (d.mine && typeof d.mine === "object") for (const [t, r] of Object.entries(d.mine)) if (byTitle[t] && r >= 1 && r <= 5) mine[t] = +r;
   } catch (e) {}
 })();
+const serialize = () => ({ ...Object.fromEntries(Object.entries(lib).map(([k, v]) => [k, [...v]])), mine });
 function saveState() {
-  try { localStorage.setItem(LIB_KEY, JSON.stringify({ ...Object.fromEntries(Object.entries(lib).map(([k, v]) => [k, [...v]])), mine })); } catch (e) {}
+  try { localStorage.setItem(LIB_KEY, JSON.stringify(serialize())); } catch (e) {}
+  if (currentUser) { clearTimeout(saveTimer); saveTimer = setTimeout(() => api("/api/state", "PUT", serialize()), 600); }   // logged in: also save to the account
 }
 const isHidden = t => lib.watched.has(t) || lib.disliked.has(t);          // not shown in the browse rows
 const signals = () => ({ ...Object.fromEntries([...lib.liked].map(t => [t, 5])), ...Object.fromEntries([...lib.disliked].map(t => [t, 1])), ...mine });
@@ -272,7 +308,13 @@ const heroList = pool.length ? pool : topBy(() => true, 8);
 let hi = Math.floor(Math.random() * heroList.length), feat;
 function setHero(m) {
   feat = m;
-  $("hbg").style.background = src(m) ? `url("${src(m)}") center/cover` : grad(m.title);
+  const bg = $("hbg"), s0 = src(m);
+  if (!s0) bg.style.background = grad(m.title);
+  else {
+    bg.style.background = `url("${s0}") center 18%/cover`;                       // sharp poster, full width
+    const big = s0.replace(/_SX\d+/, "_SX1280");                                   // ask for a larger copy and swap it in once loaded
+    if (big !== s0) { const im = new Image(); im.referrerPolicy = "no-referrer"; im.onload = () => { if (feat === m) bg.style.background = `url("${big}") center 18%/cover`; }; im.src = big; }
+  }
   $("ht").textContent = nm(m.title);
   $("hm").textContent = [yr(m.title), m.avg_rating ? "★ " + m.avg_rating.toFixed(1) : "", m.genres.split("|").join(" · ")].filter(Boolean).join("   ");
   $("hp").replaceChildren(poster(m)); $("hb2").textContent = lib.watched.has(m.title) ? "✓ Watched" : "+ I've seen this";
@@ -396,7 +438,69 @@ Object.entries(PROFILES).forEach(([name, [like, dislike]]) => {
   });
   $("examples").append(b);
 });
-if (Object.values(lib).some(x => x.size) || Object.keys(mine).length) { dirty = true; flushRefresh(); }
+/* accounts: log in / create account / guest */
+async function api(path, method, body) {
+  try {
+    const r = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    let data = {}; try { data = await r.json(); } catch (e) {}
+    return { ok: r.ok, data };
+  } catch (e) { return { ok: false, data: { error: "Can't reach the server. Try again." } }; }
+}
+const auth = $("auth"); let mode = "in", persistentAccounts = true;
+function applyState(st) {
+  Object.keys(lib).forEach(k => { lib[k].clear(); (Array.isArray(st[k]) ? st[k] : []).forEach(t => byTitle[t] && lib[k].add(t)); });
+  mine = {}; Object.entries(st.mine || {}).forEach(([t, r]) => { if (byTitle[t] && r >= 1 && r <= 5) mine[t] = +r; });
+}
+const hasData = () => Object.values(lib).some(x => x.size) || Object.keys(mine).length > 0;
+function setUser(name) { currentUser = name; $("acct").textContent = name ? "👤 " + name : "Log in"; $("acct").title = name ? "Your account" : "Log in or create an account"; }
+function afterAuth(user, st) {
+  setUser(user);
+  if (st) applyState(st);                       // an existing account: its saved lists win
+  saveState();                                  // a new account keeps what the guest already chose, and it is saved to the account now
+  dirty = true; flushRefresh();
+}
+function openAuth(m, panel) {
+  mode = m; $("tabin").classList.toggle("on", m === "in"); $("tabup").classList.toggle("on", m === "up");
+  $("asub").textContent = m === "in" ? "Log in" : "Create account"; $("ap").autocomplete = m === "in" ? "current-password" : "new-password";
+  $("aerr").textContent = ""; $("aform").hidden = !!panel; $("apanel").hidden = !panel; $("aname").textContent = currentUser || "";
+  $("anote").textContent = "We store your username, a hashed password and your lists. We cannot see or recover your password. Guests are saved only in this browser." +
+    (persistentAccounts ? "" : " Demo notice: accounts on this free server may be reset when it restarts.");
+  if (!auth.open) auth.showModal();
+  if (!panel) $("au").focus();
+}
+$("tabin").addEventListener("click", () => openAuth("in")); $("tabup").addEventListener("click", () => openAuth("up"));
+$("acct").addEventListener("click", () => openAuth("in", !!currentUser));
+$("aform").addEventListener("submit", async e => {
+  e.preventDefault(); const b = $("asub"); b.disabled = true; $("aerr").textContent = "";
+  const r = await api(mode === "in" ? "/api/login" : "/api/register", "POST", { username: $("au").value.trim(), password: $("ap").value });
+  b.disabled = false;
+  if (!r.ok) { $("aerr").textContent = r.data.error || "Something went wrong."; return; }
+  $("ap").value = ""; auth.close(); afterAuth(r.data.user, r.data.state);
+});
+auth.addEventListener("close", () => { if (!currentUser) { try { sessionStorage.setItem("cm_guest", "1"); } catch (e) {} } flushRefresh(); });
+$("aguest").addEventListener("click", () => auth.close()); $("aclose").addEventListener("click", () => auth.close());
+$("alogout").addEventListener("click", async () => {
+  await api("/api/logout", "POST", {}); setUser(null);
+  Object.values(lib).forEach(x => x.clear()); mine = {}; try { localStorage.removeItem(LIB_KEY); } catch (e) {}   // do not leave this person's lists on a shared computer
+  auth.close(); dirty = true; flushRefresh();
+});
+$("adel").addEventListener("click", async () => {
+  const pw = prompt("Type your password to permanently delete your account and its saved lists."); if (!pw) return;
+  const r = await api("/api/account/delete", "POST", { password: pw });
+  if (!r.ok) { alert(r.data.error || "Could not delete the account."); return; }
+  setUser(null); Object.values(lib).forEach(x => x.clear()); mine = {}; try { localStorage.removeItem(LIB_KEY); } catch (e) {}
+  auth.close(); dirty = true; flushRefresh();
+});
+(async function initAccount() {
+  const r = await api("/api/me", "GET");
+  if (r.ok) {
+    persistentAccounts = r.data.persistent !== false;
+    if (r.data.user) { afterAuth(r.data.user, r.data.state); return; }
+  }
+  let seen = null; try { seen = sessionStorage.getItem("cm_guest"); } catch (e) {}
+  if (!seen) openAuth("in");                     // first visit in this session: show the login popup
+})();
+if (hasData()) { dirty = true; flushRefresh(); }
 </script>
 </body>
 </html>
