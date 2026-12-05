@@ -69,6 +69,7 @@ dialog::backdrop{background:#000c}
 .di{flex:1;min-width:220px}.di h2{margin:0;font-size:1.8rem;font-weight:900}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.tags span{background:#333;border-radius:4px;padding:2px 9px;font-size:.8rem}
 .stars{display:inline-flex}.stars button{background:none;border:0;padding:2px;font-size:1.9rem;line-height:1;color:#4a4a4a}.stars button.on{color:#f5c518}
+#dinfo{margin:6px 0 14px}#dplot{margin:0 0 10px;line-height:1.45;color:#ddd}.fact{margin:4px 0;color:#bbb;font-size:.92rem}.fact b{color:#fff;margin-right:6px}
 .link{background:none;border:0;color:var(--muted);text-decoration:underline;margin-left:10px}
 dialog h3{padding:0 28px;margin:14px 0 0}#dsim{padding:0 28px 20px}#dsim .arr{display:none}
 footer{padding:28px 4% 48px;color:#777;font-size:.85rem}
@@ -119,11 +120,12 @@ footer{padding:28px 4% 48px;color:#777;font-size:.85rem}
   <div class="dbody">
     <div class="dp" id="dp"></div>
     <div class="di"><h2 id="dt"></h2><p class="meta" id="dm"></p><div class="tags" id="dtags"></div>
+      <div id="dinfo" hidden><p id="dplot"></p><p class="fact"><b>Director</b> <span id="ddir"></span></p><p class="fact"><b>Cast</b> <span id="dcast"></span></p></div>
       <div>Your rating<br><span class="stars" id="dstars"></span><button class="link" id="drm" type="button" hidden>Remove</button></div></div>
   </div>
   <h3>More like this</h3><div id="dsim"></div>
 </dialog>
-<footer>CineMind is a student project. Picks use cosine similarity on ratings and genres.<br>Poster images come from OMDb and TMDB. This product is not endorsed or certified by TMDB.</footer>
+<footer>CineMind is a student project. Picks use cosine similarity on ratings and genres.<br>Posters and movie details (cast, director, plot) come from OMDb and TMDB. This product is not endorsed or certified by TMDB.</footer>
 
 <script>
 const MOVIES = {{ movies|tojson }};
@@ -210,6 +212,15 @@ async function openModal(t) {
   dlg.dataset.t = t; $("dp").replaceChildren(poster(m)); $("dt").textContent = nm(t);
   $("dm").textContent = [yr(t), m.avg_rating ? "★ " + m.avg_rating.toFixed(1) + " viewer rating" : "", m.n ? m.n + " ratings" : ""].filter(Boolean).join("  ·  ");
   $("dtags").replaceChildren(...m.genres.split("|").filter(Boolean).map(g => el("span", { textContent: g })));
+  $("dinfo").hidden = true;
+  fetch("/api/details?title=" + encodeURIComponent(t)).then(r => r.json()).then(d => {
+    if (dlg.dataset.t !== t || !(d.plot || d.director || d.actors)) return;
+    $("dplot").textContent = d.plot || ""; $("dplot").hidden = !d.plot;
+    $("ddir").textContent = d.director || "n/a"; $("dcast").textContent = d.actors || "n/a";
+    const extra = [d.rated, d.runtime, d.imdb_rating && d.imdb_rating !== "N/A" ? "IMDb " + d.imdb_rating : ""].filter(x => x && x !== "N/A");
+    if (extra.length) $("dm").textContent += "  ·  " + extra.join("  ·  ");
+    $("dinfo").hidden = false;
+  }).catch(() => {});
   drawStars(t); $("dsim").replaceChildren(skeleton());
   if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
   try {
