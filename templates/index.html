@@ -76,6 +76,12 @@ dialog::backdrop{background:#000c}
 #hov .hplot{margin:8px 0;font-size:.85rem;line-height:1.4;color:#ddd;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 #hov .hf{margin:3px 0;font-size:.8rem;color:#bbb}#hov .hf b{color:#fff;margin-right:5px}
 #hov .hbtn{margin-top:10px;width:100%;padding:8px;border:0;border-radius:5px;background:#fff;color:#000;font-weight:700;cursor:pointer}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.acts button{background:#2a2a2a;border:1px solid #444;color:#ddd;border-radius:999px;padding:6px 13px;font-size:.85rem;cursor:pointer}
+.acts button:hover{border-color:#aaa}.acts button.on{background:#fff;color:#000;border-color:#fff;font-weight:700}
+.acts.mini{gap:6px;margin:10px 0 0}.acts.mini button{padding:5px 11px;font-size:1rem}
+.lib{padding:12px 4% 0;color:var(--muted);font-size:.9rem;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.lib b{color:#fff}.lib button{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:.85rem}
 #dinfo{margin:6px 0 14px}#dplot{margin:0 0 10px;line-height:1.45;color:#ddd}.fact{margin:4px 0;color:#bbb;font-size:.92rem}.fact b{color:#fff;margin-right:6px}
 .link{background:none;border:0;color:var(--muted);text-decoration:underline;margin-left:10px}
 dialog h3{padding:0 28px;margin:14px 0 0}#dsim{padding:0 28px 20px}#dsim .arr{display:none}
@@ -115,6 +121,7 @@ footer{padding:28px 4% 48px;color:#777;font-size:.85rem}
 <main>
   <div id="aiRow"></div>
   <div id="mineRow"></div>
+  <div id="becauseRow"></div>
   <section class="row" id="picksRow" hidden aria-live="polite">
     <h2>Top picks for you <label for="alpha">Genres <input id="alpha" type="range" min="0" max="1" step="0.1" value="0.5"> Viewer ratings</label></h2>
     <div id="picksBody"></div>
@@ -129,11 +136,12 @@ footer{padding:28px 4% 48px;color:#777;font-size:.85rem}
     <div class="dp" id="dp"></div>
     <div class="di"><h2 id="dt"></h2><p class="meta" id="dm"></p><div class="tags" id="dtags"></div>
       <div id="dinfo" hidden><p id="dplot"></p><p class="fact"><b>Director</b> <span id="ddir"></span></p><p class="fact"><b>Cast</b> <span id="dcast"></span></p></div>
+      <div id="dact"></div>
       <div>Your rating<br><span class="stars" id="dstars"></span><button class="link" id="drm" type="button" hidden>Remove</button></div></div>
   </div>
   <h3>More like this</h3><div id="dsim"></div>
 </dialog>
-<footer>CineMind is a student project. Picks use cosine similarity on ratings and genres.<br>Posters and movie details (cast, director, plot) come from OMDb and TMDB. This product is not endorsed or certified by TMDB.</footer>
+<footer>CineMind is a student project. Picks use cosine similarity on ratings and genres.<br>Posters and movie details (cast, director, plot) come from OMDb and TMDB. Your watched, wishlist and like/dislike choices are saved only in this browser. This product is not endorsed or certified by TMDB.</footer>
 
 <script>
 const MOVIES = {{ movies|tojson }};
@@ -147,6 +155,42 @@ const nm = t => t.replace(/\s*\(\d{4}\)$/, "");
 const src = m => !m.poster_path ? "" : m.poster_path.startsWith("http") ? m.poster_path : m.poster_path.startsWith("/") ? "https://image.tmdb.org/t/p/w342" + m.poster_path : "";
 const grad = t => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) % 360; return `linear-gradient(160deg,hsl(${h},55%,34%),hsl(${(h + 55) % 360},60%,12%))`; };
 let mine = {}, timer = null;
+
+/* library: watched / wishlist / like / dislike. Saved in this browser only (localStorage), no account needed. */
+const LIB_KEY = "cinemind_v1";
+const lib = { watched: new Set(), wish: new Set(), liked: new Set(), disliked: new Set() };
+let dirty = false;
+(function loadState() {
+  try {
+    const d = JSON.parse(localStorage.getItem(LIB_KEY) || "{}");
+    for (const k of Object.keys(lib)) (Array.isArray(d[k]) ? d[k] : []).forEach(t => { if (byTitle[t]) lib[k].add(t); });
+    if (d.mine && typeof d.mine === "object") for (const [t, r] of Object.entries(d.mine)) if (byTitle[t] && r >= 1 && r <= 5) mine[t] = +r;
+  } catch (e) {}
+})();
+function saveState() {
+  try { localStorage.setItem(LIB_KEY, JSON.stringify({ ...Object.fromEntries(Object.entries(lib).map(([k, v]) => [k, [...v]])), mine })); } catch (e) {}
+}
+const isHidden = t => lib.watched.has(t) || lib.disliked.has(t);          // not shown in the browse rows
+const signals = () => ({ ...Object.fromEntries([...lib.liked].map(t => [t, 5])), ...Object.fromEntries([...lib.disliked].map(t => [t, 1])), ...mine });
+function toggle(kind, t) {
+  const on = !lib[kind].has(t);
+  lib[kind][on ? "add" : "delete"](t);
+  if (on && (kind === "liked" || kind === "disliked")) { lib[kind === "liked" ? "disliked" : "liked"].delete(t); lib.watched.add(t); lib.wish.delete(t); }
+  if (on && kind === "watched") lib.wish.delete(t);
+  if (on && kind === "wish") lib.watched.delete(t);
+  update();
+}
+const ACTS = [["liked", "👍", "Like"], ["disliked", "👎", "Dislike"], ["watched", "✓", "Watched"], ["wish", "＋", "Wishlist"]];
+function actionBar(t, compact) {
+  const bar = el("div", { className: "acts" + (compact ? " mini" : ""), role: "group", ariaLabel: "Your list" });
+  const paint = () => ACTS.forEach(([k], i) => { const on = lib[k].has(t); bar.children[i].classList.toggle("on", on); bar.children[i].setAttribute("aria-pressed", String(on)); });
+  ACTS.forEach(([k, icon, label]) => {
+    const b = el("button", { type: "button", title: label, ariaLabel: label, textContent: compact ? icon : icon + " " + label });
+    b.addEventListener("click", e => { e.stopPropagation(); toggle(k, t); paint(); });
+    bar.append(b);
+  });
+  paint(); return bar;
+}
 
 function poster(m) {
   const p = el("div", { className: "poster" }, el("span", { className: "em", textContent: EMOJI[m.genres.split("|")[0]] || "🎬" }), el("b", { textContent: nm(m.title) }));
@@ -170,7 +214,7 @@ function getDetails(t) {
   if (!detailsCache.has(t)) detailsCache.set(t, fetch("/api/details?title=" + encodeURIComponent(t)).then(r => r.json()).catch(() => { detailsCache.delete(t); return {}; }));
   return detailsCache.get(t);
 }
-function hideHover() { clearTimeout(hovShow); clearTimeout(hovHide); hovTitle = null; hov.classList.remove("on"); hov.setAttribute("aria-hidden", "true"); }
+function hideHover() { clearTimeout(hovShow); clearTimeout(hovHide); hovTitle = null; hov.classList.remove("on"); hov.setAttribute("aria-hidden", "true"); flushRefresh(); }
 function scheduleHide() { clearTimeout(hovShow); clearTimeout(hovHide); hovHide = setTimeout(hideHover, 180); }
 function scheduleHover(li, m) { clearTimeout(hovHide); clearTimeout(hovShow); if (dlg.open) return; hovShow = setTimeout(() => showHover(li, m), 350); }
 function placeHover(li) {
@@ -185,7 +229,7 @@ async function showHover(li, m) {
   const body = el("div", { className: "hb" }, el("h4", { textContent: nm(m.title) }),
     el("p", { className: "hm", textContent: [yr(m.title), m.avg_rating ? "★ " + m.avg_rating.toFixed(1) : "", m.genres.split("|").filter(Boolean).slice(0, 2).join(" / ")].filter(Boolean).join("  ·  ") }));
   const more = el("button", { type: "button", className: "hbtn", textContent: "More info" }); more.addEventListener("click", () => { hideHover(); openModal(m.title); });
-  hov.replaceChildren(hp, body); body.append(more);
+  const acts = actionBar(m.title, true); hov.replaceChildren(hp, body); body.append(acts, more);
   hov.setAttribute("aria-hidden", "false"); placeHover(li); hov.classList.add("on");
   const d = await getDetails(m.title);
   if (hovTitle !== m.title || !(d.plot || d.director || d.actors)) return;
@@ -195,7 +239,7 @@ async function showHover(li, m) {
   if (d.plot) bits.push(el("p", { className: "hplot", textContent: d.plot }));
   if (d.director) bits.push(el("p", { className: "hf" }, el("b", { textContent: "Director" }), d.director));
   if (d.actors) bits.push(el("p", { className: "hf" }, el("b", { textContent: "Cast" }), d.actors));
-  more.before(...bits); placeHover(li);
+  acts.before(...bits); placeHover(li);
 }
 hov.addEventListener("mouseenter", () => clearTimeout(hovHide)); hov.addEventListener("mouseleave", scheduleHide);
 addEventListener("scroll", hideHover, true); addEventListener("keydown", e => { if (e.key === "Escape") hideHover(); });
@@ -209,9 +253,18 @@ const skeleton = () => el("ul", { className: "scroll" }, ...Array.from({ length:
 /* browse rows */
 const med = MOVIES.map(m => m.n).sort((a, b) => a - b)[MOVIES.length >> 1];
 const topBy = (f, k = 14) => MOVIES.filter(f).sort((a, b) => b.n - a.n).slice(0, k);
-const ROWS = [["Popular on CineMind", topBy(() => true)], ["Top rated", MOVIES.filter(m => m.n >= med).sort((a, b) => b.avg_rating - a.avg_rating).slice(0, 14)],
-  ...["Action", "Comedy", "Romance", "Sci-Fi", "Animation", "Crime", "Horror", "Drama"].map(g => [g + " movies", topBy(m => m.genres.split("|").includes(g))])].filter(r => r[1].length >= 4);
-$("rows").append(...ROWS.map(([t, items]) => el("section", { className: "row" }, el("h2", { textContent: t }), scroller(items))));
+const GENRE_ROWS = ["Action", "Comedy", "Romance", "Sci-Fi", "Animation", "Crime", "Horror", "Drama"];
+function renderRows() {
+  const aff = {};                                     // how much this visitor seems to like each genre
+  const add = (t, w) => ((byTitle[t] || {}).genres || "").split("|").filter(Boolean).forEach(g => aff[g] = (aff[g] || 0) + w);
+  lib.liked.forEach(t => add(t, 2)); lib.disliked.forEach(t => add(t, -2)); Object.entries(mine).forEach(([t, r]) => add(t, r - 3));
+  const vis = m => !isHidden(m.title);
+  const rows = [["Popular on CineMind", topBy(vis)], ["Top rated", MOVIES.filter(m => m.n >= med && vis(m)).sort((a, b) => b.avg_rating - a.avg_rating).slice(0, 14)]];
+  GENRE_ROWS.map((g, i) => [g, i]).sort((x, y) => (aff[y[0]] || 0) - (aff[x[0]] || 0) || x[1] - y[1]).forEach(([g]) =>
+    rows.push([(aff[g] || 0) >= 2 ? "More " + g + " for you" : g + " movies", topBy(m => vis(m) && m.genres.split("|").includes(g))]));
+  $("rows").replaceChildren(...rows.filter(r => r[1].length >= 4).map(([t, items]) => el("section", { className: "row" }, el("h2", { textContent: t }), scroller(items))));
+}
+renderRows();
 
 /* hero */
 const pool = MOVIES.filter(src).sort((a, b) => b.n - a.n).slice(0, 12);
@@ -222,16 +275,16 @@ function setHero(m) {
   $("hbg").style.background = src(m) ? `url("${src(m)}") center/cover` : grad(m.title);
   $("ht").textContent = nm(m.title);
   $("hm").textContent = [yr(m.title), m.avg_rating ? "★ " + m.avg_rating.toFixed(1) : "", m.genres.split("|").join(" · ")].filter(Boolean).join("   ");
-  $("hp").replaceChildren(poster(m)); $("hb2").textContent = m.title in mine ? "✓ Rated" : "+ I've seen this";
+  $("hp").replaceChildren(poster(m)); $("hb2").textContent = lib.watched.has(m.title) ? "✓ Watched" : "+ I've seen this";
 }
 setHero(heroList[hi]);
 setInterval(() => {
   if ($("dlg").open || document.hidden) return;
   $("htxt").classList.add("fade"); $("hbg").style.opacity = .3;
-  setTimeout(() => { hi = (hi + 1) % heroList.length; setHero(heroList[hi]); $("htxt").classList.remove("fade"); $("hbg").style.opacity = 1; }, 500);
+  setTimeout(() => { for (let k = 0; k < heroList.length; k++) { hi = (hi + 1) % heroList.length; if (!isHidden(heroList[hi].title)) break; } setHero(heroList[hi]); $("htxt").classList.remove("fade"); $("hbg").style.opacity = 1; }, 500);
 }, 9000);
 $("hb1").addEventListener("click", () => openModal(feat.title));
-$("hb2").addEventListener("click", () => { mine[feat.title] = 4; update(); $("hb2").textContent = "✓ Rated"; });
+$("hb2").addEventListener("click", () => { toggle("watched", feat.title); $("hb2").textContent = lib.watched.has(feat.title) ? "✓ Watched" : "+ I've seen this"; });
 window.addEventListener("scroll", () => $("nav").classList.toggle("solid", scrollY > 40));
 
 /* search */
@@ -249,9 +302,10 @@ q.addEventListener("keydown", e => { if (e.key === "Enter") { const f = list.que
 const dlg = $("dlg");
 $("dx").addEventListener("click", () => dlg.close());
 dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+dlg.addEventListener("close", () => flushRefresh());
 function drawStars(t) {
   const r = mine[t] || 0;
-  $("dstars").replaceChildren(...[1, 2, 3, 4, 5].map(i => { const b = el("button", { type: "button", textContent: "★", className: i <= r ? "on" : "", ariaLabel: i + " stars" }); b.addEventListener("click", () => { mine[t] = i; drawStars(t); update(); }); return b; }));
+  $("dstars").replaceChildren(...[1, 2, 3, 4, 5].map(i => { const b = el("button", { type: "button", textContent: "★", className: i <= r ? "on" : "", ariaLabel: i + " stars" }); b.addEventListener("click", () => { mine[t] = i; lib.watched.add(t); lib.wish.delete(t); drawStars(t); update(); }); return b; }));
   $("drm").hidden = !r; $("drm").onclick = () => { delete mine[t]; drawStars(t); update(); };
 }
 async function openModal(t) {
@@ -259,7 +313,7 @@ async function openModal(t) {
   dlg.dataset.t = t; $("dp").replaceChildren(poster(m)); $("dt").textContent = nm(t);
   $("dm").textContent = [yr(t), m.avg_rating ? "★ " + m.avg_rating.toFixed(1) + " viewer rating" : "", m.n ? m.n + " ratings" : ""].filter(Boolean).join("  ·  ");
   $("dtags").replaceChildren(...m.genres.split("|").filter(Boolean).map(g => el("span", { textContent: g })));
-  $("dinfo").hidden = true;
+  $("dinfo").hidden = true; $("dact").replaceChildren(actionBar(t, false));
   fetch("/api/details?title=" + encodeURIComponent(t)).then(r => r.json()).then(d => {
     if (dlg.dataset.t !== t || !(d.plot || d.director || d.actors)) return;
     $("dplot").textContent = d.plot || ""; $("dplot").hidden = !d.plot;
@@ -293,23 +347,45 @@ async function askCineMind() {
 $("aib").addEventListener("click",askCineMind);
 $("aiq").addEventListener("keydown",e=>{if(e.key==="Enter") askCineMind();});
 
-/* my ratings + picks */
-function update() {
-  const items = Object.keys(mine).map(t => byTitle[t]).filter(Boolean);
-  $("mineRow").replaceChildren(...(items.length ? [el("section", { className: "row" }, el("h2", { textContent: "Your ratings" }), scroller(items))] : []));
-  $("picksRow").hidden = !items.length; if (feat) $("hb2").textContent = feat.title in mine ? "✓ Rated" : "+ I've seen this";
-  clearTimeout(timer); timer = setTimeout(fetchPicks, 250);
+/* my library, ratings + picks */
+function update() { saveState(); dirty = true; flushRefresh(); }
+function flushRefresh() { if (!dirty || dlg.open || hov.classList.contains("on")) return; dirty = false; refresh(); }   // wait until the popup / hover card closes, so rows do not jump
+function refresh() {
+  renderRows();
+  const rated = Object.keys(mine).map(t => byTitle[t]).filter(Boolean);
+  const wish = [...lib.wish].map(t => byTitle[t]).filter(Boolean);
+  const any = lib.watched.size + lib.wish.size + lib.liked.size + lib.disliked.size + rated.length;
+  const rows = [];
+  if (any) rows.push(el("div", { className: "lib" }, "Your library:",
+    ...[["Watched", lib.watched.size], ["Wishlist", lib.wish.size], ["Liked", lib.liked.size], ["Disliked", lib.disliked.size]].map(([k, n]) => el("span", {}, k + " ", el("b", { textContent: String(n) }))),
+    Object.assign(el("button", { type: "button", textContent: "Clear all" }), { onclick: () => { if (confirm("Clear your watched, wishlist, likes and ratings on this device?")) { Object.values(lib).forEach(s => s.clear()); mine = {}; update(); } } })));
+  if (wish.length) rows.push(el("section", { className: "row" }, el("h2", { textContent: "Your wishlist" }), scroller(wish)));
+  if (rated.length) rows.push(el("section", { className: "row" }, el("h2", { textContent: "Your ratings" }), scroller(rated)));
+  $("mineRow").replaceChildren(...rows);
+  if (feat) $("hb2").textContent = lib.watched.has(feat.title) ? "✓ Watched" : "+ I've seen this";
+  $("picksRow").hidden = !Object.keys(signals()).length;
+  clearTimeout(timer); timer = setTimeout(() => { fetchPicks(); fetchBecause(); }, 250);
 }
 $("alpha").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(fetchPicks, 250); });
 async function fetchPicks() {
-  if (!Object.keys(mine).length) return;
+  const sig = signals(); if (!Object.keys(sig).length) return;
   $("picksBody").replaceChildren(skeleton());
   try {
-    const res = await fetch("/api/recommend", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ratings: mine, alpha: parseFloat($("alpha").value), n: 12 }) });
+    const res = await fetch("/api/recommend", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ratings: sig, exclude: [...new Set([...lib.watched, ...lib.disliked])], alpha: parseFloat($("alpha").value), n: 12 }) });
     if (!res.ok) throw new Error(res.status);
     const { results } = await res.json();
     $("picksBody").replaceChildren(scroller(results.map(x => byTitle[x.title]).filter(Boolean)));
   } catch (e) { $("picksBody").replaceChildren(el("p", { className: "msg err", textContent: "Couldn't load picks. Check that the server is running, then try again." })); }
+}
+async function fetchBecause() {                          // "Because you liked ..." row, based on the most recent like
+  const last = [...lib.liked].pop();
+  if (!last) { $("becauseRow").replaceChildren(); return; }
+  try {
+    const { results } = await (await fetch("/api/similar?n=20&title=" + encodeURIComponent(last))).json();
+    const items = results.map(x => byTitle[x.title]).filter(m => m && !isHidden(m.title)).slice(0, 14);
+    if (lib.liked.has(last)) $("becauseRow").replaceChildren(...(items.length ? [el("section", { className: "row" }, el("h2", { textContent: "Because you liked " + nm(last) }), scroller(items))] : []));
+  } catch (e) { $("becauseRow").replaceChildren(); }
 }
 const topIn = (g, k) => MOVIES.filter(m => m.genres.split("|").includes(g)).sort((a, b) => b.n - a.n).slice(0, k).map(m => m.title);
 Object.entries(PROFILES).forEach(([name, [like, dislike]]) => {
@@ -320,6 +396,7 @@ Object.entries(PROFILES).forEach(([name, [like, dislike]]) => {
   });
   $("examples").append(b);
 });
+if (Object.values(lib).some(x => x.size) || Object.keys(mine).length) { dirty = true; flushRefresh(); }
 </script>
 </body>
 </html>
