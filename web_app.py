@@ -38,7 +38,7 @@ def _fetch_omdb(title):
         return {}
     g = lambda k: "" if d.get(k) in (None, "N/A") else str(d[k])
     return {"director": g("Director"), "actors": g("Actors"), "plot": g("Plot"), "year": g("Year"),
-            "rated": g("Rated"), "runtime": g("Runtime"), "imdb_rating": g("imdbRating"), "awards": g("Awards"), "metascore": g("Metascore"),
+            "rated": g("Rated"), "runtime": g("Runtime"), "imdb_rating": g("imdbRating"), "awards": g("Awards"), "imdb_id": g("imdbID"), "metascore": g("Metascore"),
             "critic_ratings": [{"source": str(x.get("Source","")), "value": str(x.get("Value",""))} for x in d.get("Ratings", []) if isinstance(x,dict)]}
 
 @app.get("/api/details")
