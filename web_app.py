@@ -1,5 +1,5 @@
 """CineMind Flask web application."""
-import time
+import json, os, re, time, urllib.parse, urllib.request
 from flask import Flask, jsonify, render_template, request
 from recommender import MovieRecommender
 from ai_layer import parse_preferences
@@ -14,9 +14,36 @@ def home():
     movies = engine.movies.fillna({"avg_rating": 0, "num_ratings": 0}).sort_values("title")
     return render_template("index.html", movies=movies.rename(columns={"num_ratings":"n"})[["title","genres","n","avg_rating","poster_path"]].fillna({"n":0,"poster_path":""}).to_dict("records"))
 
+_NO_DETAILS = set()      # titles OMDb does not know (so we do not ask again until restart)
+
+def _fetch_omdb(title):
+    """Ask OMDb for one movie's details. Needs the OMDB_API_KEY environment variable (set it on Render)."""
+    key = os.environ.get("OMDB_API_KEY")
+    if not key: return None
+    m = re.match(r"^(.*?)\s*\((\d{4})\)$", title)
+    params = {"apikey": key, "t": m.group(1) if m else title, "type": "movie", "plot": "short"}
+    if m: params["y"] = m.group(2)
+    try:
+        with urllib.request.urlopen("https://www.omdbapi.com/?" + urllib.parse.urlencode(params), timeout=6) as r:
+            d = json.load(r)
+    except Exception:
+        return None                      # network problem: try again next time
+    if d.get("Response") == "False":
+        if "limit" in str(d.get("Error", "")).lower(): return None
+        return {}
+    g = lambda k: "" if d.get(k) in (None, "N/A") else str(d[k])
+    return {"director": g("Director"), "actors": g("Actors"), "plot": g("Plot"), "year": g("Year"),
+            "rated": g("Rated"), "runtime": g("Runtime"), "imdb_rating": g("imdbRating")}
+
 @app.get("/api/details")
 def details():
-    return jsonify(DETAILS.get(request.args.get("title", ""), {}))
+    title = request.args.get("title", "")
+    if title in DETAILS: return jsonify(DETAILS[title])
+    if title in engine.title_to_id and title not in _NO_DETAILS:
+        found = _fetch_omdb(title)       # fetched live the first time a movie is opened, then kept in memory
+        if found: DETAILS[title] = found; return jsonify(found)
+        if found == {}: _NO_DETAILS.add(title)
+    return jsonify({})
 
 @app.get("/api/similar")
 def similar():
