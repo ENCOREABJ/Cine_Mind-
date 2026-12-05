@@ -101,94 +101,43 @@ dialog::backdrop{background:#000c}
 dialog h3{padding:0 28px;margin:14px 0 0}#dsim{padding:0 28px 20px}#dsim .arr{display:none}
 footer{padding:28px 4% 48px;color:#777;font-size:.85rem}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-/* CineMind V2 — Premium design */
-
-:root {
-    --bg: #08090d;
-    --card: #15171e;
-    --red: #e50914;
-    --line: #292c36;
-}
-
-body {
-    background: var(--bg);
-}
-
-.nav {
-    backdrop-filter: blur(18px);
-    background: rgba(8, 9, 13, 0.8);
-}
-
-.logo {
-    font-size: 1.8rem;
-    letter-spacing: 3px;
-}
-
-.hero h1 {
-    font-size: clamp(2.5rem, 7vw, 5rem);
-    letter-spacing: -2px;
-}
-
-.btn {
-    border-radius: 8px;
-    transition: transform 0.2s ease;
-}
-
-.btn:hover {
-    transform: translateY(-3px);
-}
-
-.cbtn {
-    border-radius: 12px;
-    border: 1px solid #ffffff15;
-}
-
-.card:hover {
-    transform: translateY(-6px) scale(1.04);
-}
-
-.ai-box input {
-    border-radius: 12px;
-    background: #15171e;
-}
-
-.ai-box button {
-    border-radius: 12px;
-}
-
-.row h2 {
-    font-size: 1.4rem;
-    letter-spacing: -0.5px;
-}
-
-.scroll {
-    gap: 16px;
-}
-
-@media (max-width: 600px) {
-    .nav {
-        gap: 10px;
-    }
-
-    .logo {
-        font-size: 1rem;
-        letter-spacing: 1px;
-    }
-
-    .ai-box {
-        flex-direction: column;
-    }
-
-    .ai-box input {
-        min-width: 0;
-        width: 100%;
-    }
-}
+/* CineMind V4 — Cinema Dashboard */
+:root{--bg:#080808;--card:#161616;--muted:#aaa;--line:#292929}
+html{scroll-behavior:smooth;scroll-padding-top:100px}
+body{background:radial-gradient(ellipse at 70% 10%,#30251b 0%,transparent 45%),#080808}
+.nav{position:sticky;background:#090909ed;backdrop-filter:blur(20px);padding:18px 5%;border-bottom:1px solid #ffffff12}
+.logo{color:white;font-size:1.4rem;letter-spacing:4px}
+.navlinks{display:flex;gap:24px;margin-left:20px}.navlinks a{color:#aaa;text-decoration:none;font-weight:500;white-space:nowrap}.navlinks a:hover{color:white}
+.search{max-width:300px;min-width:0}.search input,.acct{border-radius:25px}
+.dashboard{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:28px;margin:25px 5%}
+.hero{min-height:380px;border-radius:25px;border:1px solid #ffffff12}
+.hero-in{padding:35px;align-items:flex-end}.hero h1{font-size:clamp(2rem,4vw,3.5rem);letter-spacing:-1px}
+.hero::after{background:linear-gradient(0deg,#000e,#0002 85%),linear-gradient(90deg,#0008,transparent 80%)}
+.hposter{display:none}.kicker{color:#ddd;letter-spacing:3px}.btn{border-radius:30px;padding:12px 22px}
+.hero-description{color:#ddd;max-width:520px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.popular-panel{padding:8px 0}.popular-panel h2{font-size:1.2rem;margin:0 0 20px}
+.popular-item{display:flex;width:100%;gap:15px;align-items:center;margin-bottom:18px;padding:0;border:0;text-align:left;background:transparent}
+.popular-item .poster{width:110px;height:85px;aspect-ratio:auto;border-radius:12px;flex-shrink:0}.popular-item:hover .poster{filter:brightness(1.2)}
+.popular-info h3{font-size:1rem;margin:0 0 8px}.popular-info small{color:#aaa}
+.genres{display:flex;align-items:center;gap:10px;margin:25px 5%;flex-wrap:wrap}
+.genres button,.moods button{background:#ffffff05;border:1px solid #ffffff25;border-radius:30px;padding:9px 16px}
+.genres button:hover,.genres button.active,.moods button:hover{background:white;color:black}
+.row{padding:8px 5%}.row h2{font-size:1.35rem;margin-bottom:15px;padding-right:88px}
+.scroll{gap:18px}.card{flex:0 0 calc((100% - 108px)/7);min-width:130px}
+.cbtn{border-radius:15px;overflow:visible}.cbtn .poster{border-radius:15px}
+.ov{position:static;background:transparent;opacity:1;padding:10px 0;gap:5px}.ov b{font-weight:500;font-size:.95rem}.ov small{color:#aaa}
+.card:hover,.card:focus-within{transform:translateY(-5px)}
+.arr{opacity:1;border-radius:50%;width:35px;height:35px;top:-48px;bottom:auto;border:1px solid #444;background:#171717;font-size:1.2rem}.arr.l{left:auto;right:45px}.arr.r{right:0}
+.ai{margin:30px 5%;padding:25px;border-radius:20px;background:linear-gradient(120deg,#241a17,#141414);border:1px solid #ffffff15}
+.ai-box{max-width:none}.ai-box input{min-width:0;border-radius:25px;background:#0c0c0c;padding:14px 20px}.ai-box button{border-radius:25px;background:white;color:black}
+.moods{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+@media(max-width:900px){.dashboard{grid-template-columns:1fr}.navlinks{display:none}.popular-panel{display:none}.card{flex-basis:150px}}
+@media(max-width:600px){.logo{font-size:1rem;letter-spacing:2px}.nav{gap:10px;padding:12px 4%}.hero{min-height:320px}.hero-in{padding:22px}.ai-box{flex-direction:column}.card{flex-basis:130px}.row h2{padding-right:0}}
 </style>
 </head>
 <body>
 <nav class="nav" id="nav">
-  <span class="logo">CINEMIND</span>
+  <span class="logo">CINEMIND</span><div class="navlinks"><a href="#">Home</a><a href="#rows">Discover</a><a href="#aiq">AI Picks</a><a href="#mineRow">My List</a></div>
   <div class="search">
     <input id="q" type="text" placeholder="Search movies" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggest" aria-label="Search movies">
     <ul id="suggest" role="listbox" hidden></ul>
@@ -196,35 +145,33 @@ body {
   <button class="acct" id="acct" type="button">Log in</button>
 </nav>
 
-<header class="hero">
+<div class="dashboard"><header class="hero">
   <div class="hbg" id="hbg"></div>
   <div class="hero-in">
     <div class="txt" id="htxt">
       <p class="kicker">FEATURED</p>
       <h1 id="ht"></h1>
-      <p class="meta" id="hm"></p>
+      <p class="meta" id="hm"></p><p class="hero-description" id="heroPlot"></p>
       <div class="btns"><button class="btn play" id="hb1" type="button">More info</button><button class="btn" id="hb2" type="button">+ I've seen this</button></div>
     </div>
     <div class="hposter" id="hp"></div>
   </div>
-</header>
+</header><aside class="popular-panel"><h2>Popular Now</h2><div id="popularList"></div></aside></div>
 
-<div class="ai">
+<div class="genres" id="genreFilters"><strong>Find by genre</strong><button type="button" aria-pressed="true" class="active" onclick="filterGenre('All',this)">All</button><button type="button" aria-pressed="false"  onclick="filterGenre('Action',this)">Action</button><button type="button" aria-pressed="false"  onclick="filterGenre('Comedy',this)">Comedy</button><button type="button" aria-pressed="false"  onclick="filterGenre('Drama',this)">Drama</button><button type="button" aria-pressed="false"  onclick="filterGenre('Sci-Fi',this)">Sci-Fi</button><button type="button" aria-pressed="false"  onclick="filterGenre('Fantasy',this)">Fantasy</button><button type="button" aria-pressed="false"  onclick="filterGenre('Horror',this)">Horror</button><button type="button" aria-pressed="false"  onclick="filterGenre('Romance',this)">Romance</button></div><div id="genreResults"></div><div class="quick" id="examples">New here? Try a taste profile:</div>
+<main><div id="rows"></div><div class="ai">
   <h2 style="margin:0 0 8px;font-size:1.2rem">✨ Ask CineMind</h2>
   <div class="ai-box"><input id="aiq" type="text" placeholder="e.g. Something like Interstellar, but darker and more action-packed"><button id="aib" type="button">Find movies</button></div>
   <p class="ai-hint">Describe a mood, genre, movie, actor, or anything you feel like watching.</p>
-  <div id="aistatus" class="ai-status" aria-live="polite"></div>
+  <div class="moods"><button type="button" onclick="pickMood('Funny comedy movies')">Feel good</button><button type="button" onclick="pickMood('Suspenseful thriller movies')">Thrilling</button><button type="button" onclick="pickMood('Romantic movies')">Romantic</button><button type="button" onclick="pickMood('Science fiction movies')">Mind bending</button><button type="button" onclick="pickMood('Scary horror movies')">Scary</button></div><div id="aistatus" class="ai-status" aria-live="polite"></div>
 </div>
-<div class="quick" id="examples">New here? Try a taste profile:</div>
-<main>
-  <div id="aiRow"></div>
+<div id="aiRow"></div>
   <div id="mineRow"></div>
   <div id="becauseRow"></div>
   <section class="row" id="picksRow" hidden aria-live="polite">
     <h2>Top picks for you <label for="alpha">Genres <input id="alpha" type="range" min="0" max="1" step="0.1" value="0.5"> Viewer ratings</label></h2>
     <div id="picksBody"></div>
   </section>
-  <div id="rows"></div>
 </main>
 
 <dialog id="auth" aria-labelledby="atitle">
@@ -253,7 +200,7 @@ body {
     <div class="dp" id="dp"></div>
     <div class="di"><h2 id="dt"></h2><p class="meta" id="dm"></p><div class="tags" id="dtags"></div>
       <div id="dinfo" hidden><p id="dplot"></p><p class="fact"><b>Director</b> <span id="ddir"></span></p><p class="fact"><b>Cast</b> <span id="dcast"></span></p></div>
-      <div id="dact"></div>
+      <div id="dact"></div><button class="btn play" id="trailerBtn" type="button">▶ Find trailer</button>
       <div>Your rating<br><span class="stars" id="dstars"></span><button class="link" id="drm" type="button" hidden>Remove</button></div></div>
   </div>
   <h3>More like this</h3><div id="dsim"></div>
@@ -399,6 +346,8 @@ function setHero(m) {
     if (big !== s0) { const im = new Image(); im.referrerPolicy = "no-referrer"; im.onload = () => { if (feat === m) bg.style.background = `url("${big}") center 18%/cover`; }; im.src = big; }
   }
   $("ht").textContent = nm(m.title);
+  $("heroPlot").textContent = "";
+  getDetails(m.title).then(d => { if(feat === m) $("heroPlot").textContent = d.plot && d.plot !== "N/A" ? d.plot : ""; });
   $("hm").textContent = [yr(m.title), m.avg_rating ? "★ " + m.avg_rating.toFixed(1) : "", m.genres.split("|").join(" · ")].filter(Boolean).join("   ");
   $("hp").replaceChildren(poster(m)); $("hb2").textContent = lib.watched.has(m.title) ? "✓ Watched" : "+ I've seen this";
 }
@@ -435,6 +384,7 @@ function drawStars(t) {
 }
 async function openModal(t) {
   const m = byTitle[t]; if (!m) return;
+  $("trailerBtn").onclick = () => window.open("https://www.youtube.com/results?search_query="+encodeURIComponent(nm(t)+" "+yr(t)+" official trailer"),"_blank","noopener,noreferrer");
   dlg.dataset.t = t; $("dp").replaceChildren(poster(m)); $("dt").textContent = nm(t);
   $("dm").textContent = [yr(t), m.avg_rating ? "★ " + m.avg_rating.toFixed(1) + " viewer rating" : "", m.n ? m.n + " ratings" : ""].filter(Boolean).join("  ·  ");
   $("dtags").replaceChildren(...m.genres.split("|").filter(Boolean).map(g => el("span", { textContent: g })));
@@ -584,6 +534,23 @@ $("adel").addEventListener("click", async () => {
   if (!seen) openAuth("in");                     // first visit in this session: show the login popup
 })();
 if (hasData()) { dirty = true; flushRefresh(); }
+function renderPopular(){
+  const movies=MOVIES.filter(m=>src(m)).sort((a,b)=>b.n-a.n).slice(0,3);
+  $("popularList").replaceChildren(...movies.map(m=>{
+    const info=el("div",{className:"popular-info"},el("h3",{textContent:nm(m.title)}),el("small",{textContent:"★ "+(m.avg_rating?m.avg_rating.toFixed(1):"–")+" · "+yr(m.title)}));
+    const item=el("button",{className:"popular-item",type:"button"},poster(m),info);
+    item.onclick=()=>openModal(m.title);return item;
+  }));
+}
+function filterGenre(genre,button){
+  document.querySelectorAll(".genres button").forEach(b=>{b.classList.toggle("active",b===button);b.setAttribute("aria-pressed",String(b===button));});
+  if(genre==="All"){$("genreResults").replaceChildren();$("rows").hidden=false;return;}
+  const results=MOVIES.filter(m=>m.genres.split("|").includes(genre)&&!isHidden(m.title)).sort((a,b)=>b.n-a.n).slice(0,21);
+  $("rows").hidden=true;
+  $("genreResults").replaceChildren(el("section",{className:"row"},el("h2",{textContent:genre+" Movies"}),results.length?scroller(results):el("p",{textContent:"No matching movies."})));
+}
+function pickMood(mood){$("aiq").value=mood;askCineMind();}
+renderPopular();
 </script>
 </body>
 </html>
