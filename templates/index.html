@@ -135,7 +135,7 @@ body{background:radial-gradient(ellipse at 70% 10%,#30251b 0%,transparent 45%),#
 @media(max-width:600px){.logo{font-size:1rem;letter-spacing:2px}.nav{gap:10px;padding:12px 4%}.hero{min-height:320px}.hero-in{padding:22px}.ai-box{flex-direction:column}.card{flex-basis:130px}.row h2{padding-right:0}}
 
 .hero{min-height:300px}.hero-in{padding:26px}.dashboard{margin-top:18px;margin-bottom:18px}.genres{margin-top:16px;margin-bottom:16px}.popular-item .poster{width:135px;height:76px}.trailer-frame{width:100%;aspect-ratio:16/9;border:0;border-radius:12px}.stream-links{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.stream-links a{color:white;border:1px solid #555;padding:8px 12px;border-radius:20px;text-decoration:none}.wm-credit{color:#aaa;font-size:.8rem}.trailer-area{padding:15px 0}.btns{flex-wrap:wrap}
-</style>
+.stream-links a{display:flex;align-items:center;gap:10px;border-radius:12px}.stream-links img{width:42px;height:42px;object-fit:contain;border-radius:8px}.movie-extra{margin:18px 0;padding:16px;border:1px solid #ffffff20;border-radius:14px}.movie-extra h3{margin:0 0 10px}.movie-extra p{color:#ddd;white-space:pre-wrap;overflow-wrap:anywhere}.score-chip{display:inline-block;padding:8px 12px;margin:4px;background:#292929;border-radius:8px}.movie-extra textarea{width:100%;box-sizing:border-box;background:#111;color:white;border:1px solid #555;border-radius:10px;padding:12px;font:inherit;resize:vertical}.review-card{border-bottom:1px solid #444;padding:10px 0}.review-card p{margin:6px 0}.movie-extra a{color:#ddd}.trailer-area a{color:#ddd}</style>
 </head>
 <body>
 <nav class="nav" id="nav">
@@ -205,7 +205,7 @@ body{background:radial-gradient(ellipse at 70% 10%,#30251b 0%,transparent 45%),#
       <div id="dact"></div><button class="btn play" id="trailerBtn" type="button">▶ Watch trailer</button>
       <div>Your rating<br><span class="stars" id="dstars"></span><button class="link" id="drm" type="button" hidden>Remove</button></div></div>
   </div>
-  <section id="trailerArea" class="trailer-area" hidden></section><section id="streamArea" hidden><h3>Where to watch</h3><div id="streamLinks" class="stream-links"></div><small class="wm-credit">Streaming data by <a href="https://www.watchmode.com/" target="_blank" rel="noopener noreferrer">Watchmode</a></small></section><h3>More like this</h3><div id="dsim"></div>
+  <section id="trailerArea" class="trailer-area" hidden></section><section id="streamArea" hidden><h3>Where to watch</h3><div id="streamLinks" class="stream-links"></div><small class="wm-credit">Streaming data by <a href="https://www.watchmode.com/" target="_blank" rel="noopener noreferrer">Watchmode</a></small></section><section class="movie-extra" id="awardsArea" hidden><h3>🏆 Awards & recognition</h3><p id="awardText"></p></section><section class="movie-extra" id="criticArea" hidden><h3>Critic & audience ratings</h3><div id="criticScores"></div></section><section class="movie-extra" id="reviewArea"><h3>Community reviews</h3><div id="reviewList"></div><textarea id="reviewInput" maxlength="500" rows="3" placeholder="Share your opinion about this movie"></textarea><button class="btn" id="reviewSubmit" type="button">Post review</button><p id="reviewStatus" aria-live="polite"></p></section><h3>More like this</h3><div id="dsim"></div>
 </dialog>
 <footer>CineMind is a student project. Picks use cosine similarity on ratings and genres.<br>Posters and movie details (cast, director, plot) come from OMDb and TMDB. Your watched, wishlist and like/dislike choices are saved only in this browser. This product is not endorsed or certified by TMDB. Additional movie and streaming data by <a href="https://www.watchmode.com/" target="_blank" rel="noopener noreferrer">Watchmode</a>.</footer>
 
@@ -227,8 +227,29 @@ async function showTrailer(t){
 function showStreams(t,d){
  if(!$("dlg").open||$("dlg").dataset.t!==t)return;
  const links=$("streamLinks");links.replaceChildren();
- const seen=new Set();for(const x of d.sources||[]){const href=safeHttps(x.web_url);const label=x.name+" · "+(x.type||"");if(!href||seen.has(label))continue;seen.add(label);links.append(el("a",{href,target:"_blank",rel:"noopener noreferrer",textContent:label}));}
+ const seen=new Set();for(const x of d.sources||[]){const href=safeHttps(x.web_url);const label=x.name+" · "+(x.type||"");if(!href||seen.has(label))continue;seen.add(label);const a=el("a",{href,target:"_blank",rel:"noopener noreferrer"});const logo=safeHttps(x.logo);if(logo){const img=el("img",{src:logo,alt:"",loading:"lazy"});img.onerror=()=>img.remove();a.append(img);}a.append(el("span",{textContent:label}));links.append(a);}
  $("streamArea").hidden=!links.children.length;
+}
+function renderReviews(t,data){
+ if(!$("dlg").open||$("dlg").dataset.t!==t)return;
+ const rows=data.reviews||[];$("reviewList").replaceChildren(...rows.map(x=>el("div",{className:"review-card"},el("b",{textContent:x.username}),el("p",{textContent:x.review}))));
+ if(!rows.length)$("reviewList").textContent="No community reviews yet. Be the first to write one.";
+ const own=rows.find(x=>x.mine);if(own)$("reviewInput").value=own.review;
+}
+function loadReviews(t){
+ $("reviewList").textContent="Loading reviews…";$("reviewInput").value="";$("reviewStatus").textContent="";
+ fetch("/api/reviews?title="+encodeURIComponent(t)).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>renderReviews(t,d)).catch(()=>{if($("dlg").dataset.t===t)$("reviewList").textContent="Reviews temporarily unavailable.";});
+ $("reviewSubmit").onclick=async()=>{
+  const button=$("reviewSubmit");button.disabled=true;
+  try{const r=await fetch("/api/reviews",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:t,review:$("reviewInput").value})});const d=await r.json();if($("dlg").dataset.t!==t)return;if(!r.ok)throw Error(d.error||"Could not post review");renderReviews(t,d);$("reviewStatus").textContent="Review saved.";}catch(e){if($("dlg").dataset.t===t)$("reviewStatus").textContent=e.message;}finally{button.disabled=false;}
+ };
+}
+function showAwards(d){
+ $("awardsArea").hidden=!d.awards;$("awardText").textContent=d.awards||"";
+ const scores=(d.critic_ratings||[]).filter(x=>x.source&&x.value);
+ if(!scores.length&&d.imdb_rating)scores.push({source:"IMDb",value:d.imdb_rating+"/10"});
+ $("criticScores").replaceChildren(...scores.map(x=>el("span",{className:"score-chip",textContent:x.source+" · "+x.value})));
+ $("criticArea").hidden=!scores.length;
 }
 const MOVIES = {{ movies|tojson }};
 const byTitle = Object.fromEntries(MOVIES.map(m => [m.title, m]));
@@ -408,14 +429,14 @@ function drawStars(t) {
 }
 async function openModal(t) {
   const m = byTitle[t]; if (!m) return;
-  $("trailerArea").replaceChildren(); $("trailerArea").hidden=true; $("streamArea").hidden=true;
+  $("trailerArea").replaceChildren(); $("trailerArea").hidden=true; $("streamArea").hidden=true; $("awardsArea").hidden=true; $("criticArea").hidden=true;
   $("trailerBtn").onclick = () => showTrailer(t);
   dlg.dataset.t = t; $("dp").replaceChildren(poster(m)); $("dt").textContent = nm(t);
   $("dm").textContent = [yr(t), m.avg_rating ? "★ " + m.avg_rating.toFixed(1) + " viewer rating" : "", m.n ? m.n + " ratings" : ""].filter(Boolean).join("  ·  ");
   $("dtags").replaceChildren(...m.genres.split("|").filter(Boolean).map(g => el("span", { textContent: g })));
   $("dinfo").hidden = true; $("dact").replaceChildren(actionBar(t, false));
   fetch("/api/details?title=" + encodeURIComponent(t)).then(r => r.json()).then(d => {
-    if (dlg.dataset.t !== t || !(d.plot || d.director || d.actors)) return;
+    if (dlg.dataset.t !== t) return; showAwards(d); if (!(d.plot || d.director || d.actors)) return;
     $("dplot").textContent = d.plot || ""; $("dplot").hidden = !d.plot;
     $("ddir").textContent = d.director || "n/a"; $("dcast").textContent = d.actors || "n/a";
     const extra = [d.rated, d.runtime, d.imdb_rating && d.imdb_rating !== "N/A" ? "IMDb " + d.imdb_rating : ""].filter(x => x && x !== "N/A");
@@ -424,7 +445,7 @@ async function openModal(t) {
   }).catch(() => {});
   drawStars(t); $("dsim").replaceChildren(skeleton());
   if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
-  watchData(t).then(d=>showStreams(t,d));
+  watchData(t).then(d=>showStreams(t,d)); loadReviews(t);
   try {
     const { results } = await (await fetch("/api/similar?title=" + encodeURIComponent(t))).json();
     if (dlg.dataset.t === t) $("dsim").replaceChildren(scroller(results.map(x => byTitle[x.title]).filter(Boolean)));
