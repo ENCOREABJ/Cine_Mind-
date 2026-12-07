@@ -82,9 +82,10 @@ class MovieRecommender:
         self.movies["popularity"] = self.movies["popularity"] / max(float(self.movies["popularity"].max()), 1.0)
 
     def _combined_sim(self, alpha=0.5):
+        """Continuous blend; preserve the default 50/30/20 configuration."""
         alpha = float(np.clip(alpha, 0, 1))
-        # Content gets the largest share; CF is still useful when rating overlap exists.
-        return 0.50 * self.content_sim_df + 0.30 * self.genre_sim + 0.20 * self.cf_sim.clip(lower=0) if alpha == 0.5 else ((1-alpha)*self.content_sim_df + 0.25*(1-alpha)*self.genre_sim + alpha*self.cf_sim.clip(lower=0))
+        cf = 0.4 * alpha if alpha <= 0.5 else 0.2 + 1.6 * (alpha - 0.5)
+        return (1-cf) * (0.625*self.content_sim_df + 0.375*self.genre_sim) + cf*self.cf_sim.clip(lower=0)
 
     def similar_movies(self, title, n=5, alpha=0.5):
         if title not in self.title_to_id:
